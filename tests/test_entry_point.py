@@ -251,9 +251,10 @@ def fake_devbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str) ->
     return log
 
 
-def in_agent_pool(main: Path) -> None:
-    _ = (main / ".agent-worktrees.toml").write_text('land_verify = "check"\n')
-    _ = git(main, "add", ".agent-worktrees.toml")
+def in_agent_pool(main: Path, settings: str) -> None:
+    (main / settings).parent.mkdir(exist_ok=True)
+    _ = (main / settings).write_text('land_verify = "check"\n')
+    _ = git(main, "add", settings)
     _ = git(main, "commit", "--quiet", "--message", "Join the agent pool")
 
 
@@ -265,10 +266,11 @@ def on_a_branch(main: Path) -> Path:
     return wt1
 
 
+@pytest.mark.parametrize("settings", [".config/agent-worktrees.toml", "agent-worktrees.toml"])
 def test_a_worktree_whose_branch_agent_slots_still_work_for_is_not_removed(
-    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str
 ):
-    in_agent_pool(main)
+    in_agent_pool(main, settings)
     wt1 = on_a_branch(main)
     log = fake_devbox(
         tmp_path,
@@ -291,7 +293,7 @@ def test_a_worktree_whose_branch_agent_slots_still_work_for_is_not_removed(
 def test_a_worktree_is_not_removed_when_it_cannot_tell_which_agent_slots_work_for_it(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    in_agent_pool(main)
+    in_agent_pool(main, ".config/agent-worktrees.toml")
     wt1 = on_a_branch(main)
     _ = fake_devbox(tmp_path, monkeypatch, "echo 'task: No tasks with name \"in-use\"' >&2; exit 1")
     result = launch("rm", "wt1", cwd=main)
@@ -307,7 +309,7 @@ def test_a_worktree_is_not_removed_when_it_cannot_tell_which_agent_slots_work_fo
 def test_a_worktree_no_agent_slot_works_for_goes_on_to_confirmation(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    in_agent_pool(main)
+    in_agent_pool(main, ".config/agent-worktrees.toml")
     wt1 = on_a_branch(main)
     log = fake_devbox(tmp_path, monkeypatch, "exit 0")
     result = launch("rm", "wt1", cwd=main)
@@ -318,7 +320,7 @@ def test_a_worktree_no_agent_slot_works_for_goes_on_to_confirmation(
 def test_a_detached_worktree_skips_the_agent_slot_check(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    in_agent_pool(main)
+    in_agent_pool(main, ".config/agent-worktrees.toml")
     _ = launch("new", cwd=main)
     log = fake_devbox(tmp_path, monkeypatch, "exit 1")
     result = launch("rm", "wt1", cwd=main)

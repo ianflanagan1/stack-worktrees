@@ -21,8 +21,8 @@ or when it can't tell whether any are, as removing it could strand their work. I
 the slot's name first.
 """
 
-# A repository is in the agent worktree pool when its main checkout has this file at its root.
-_AGENT_POOL_SETTINGS = ".agent-worktrees.toml"
+# A repository is in the agent worktree pool when its main checkout has one of these files.
+_AGENT_POOL_SETTINGS = (".config/agent-worktrees.toml", "agent-worktrees.toml")
 
 
 @final
@@ -66,7 +66,8 @@ def rm(ctx: Context, slot: str) -> Done | NothingToDo:
             f"{slot} has commits on no branch, which removing it would lose.",
             *unreachable.splitlines(),
         )
-    if worktree.branch is not None and (ctx.main / _AGENT_POOL_SETTINGS).is_file():
+    in_agent_pool = any((ctx.main / settings).is_file() for settings in _AGENT_POOL_SETTINGS)
+    if worktree.branch is not None and in_agent_pool:
         _refuse_while_agent_slots_work_for(worktree.branch, worktree.path, slot)
     if ask(f"This stops {slot}'s stack and deletes its data. Type {slot} to remove it: ") != slot:
         raise Precondition("Not confirmed, so nothing was removed.")
