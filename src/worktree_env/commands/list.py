@@ -6,13 +6,14 @@ from typing import final
 from cli_kit import cli
 from cli_kit.outcome import NothingToDo
 
-from worktree_env import context, slots
+from worktree_env import context, made_for, slots
 from worktree_env.context import Context
 from worktree_env.worktrees import Worktree
 
 _DESCRIPTION = """\
 Lists the project's slots in use, with each one's URL, directory and what it has checked out,
-then any worktrees outside the pool.
+then any worktrees outside the pool. A worktree switched away from the branch it was made for is
+marked ⚠️.
 """
 
 
@@ -52,4 +53,8 @@ def list_slots(ctx: Context) -> NothingToDo:
 
 
 def _checked_out(worktree: Worktree) -> str:
-    return worktree.branch or f"detached at {worktree.head[:7]}"
+    now = worktree.branch or f"detached at {worktree.head[:7]}"
+    branch = made_for.read(worktree.path)
+    if branch is None or branch == worktree.branch:
+        return now
+    return f"{now}  ⚠️ made for {branch}"

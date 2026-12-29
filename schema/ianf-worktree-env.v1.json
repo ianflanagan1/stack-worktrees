@@ -24,7 +24,7 @@
       "default": 9
     },
     "base": {
-      "description": "The branch new worktrees start from. The repository's default branch if left out.",
+      "description": "The branch new branches start from, such as develop. The repository's default branch if left out.",
       "type": "string",
       "minLength": 1
     },

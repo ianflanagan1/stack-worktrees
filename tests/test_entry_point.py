@@ -149,11 +149,12 @@ def test_configure_sets_the_main_checkouts_env_for_the_main_slot(main: Path):
 
 
 def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_checkouts_secrets(main: Path):
-    result = launch("new", cwd=main)
+    result = launch("new", "feature", cwd=main)
     assert result.returncode == 0, result.stderr
     wt1 = main.parent / "my-app-wt1"
-    assert result.stdout.splitlines()[-3:] == [
+    assert result.stdout.splitlines()[-4:] == [
         "✅ Created wt1.",
+        "Created the new branch feature from main.",
         "https://wt1.myapp.dev.example.com",
         str(wt1.resolve()),
     ]
@@ -162,7 +163,7 @@ def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_checkouts_
         "\n# Set by worktree-env\nCOMPOSE_PROJECT_NAME=my-app-wt1\n"
     )
     assert (wt1 / "up.txt").read_text() == "started\n"
-    assert git(wt1, "branch", "--show-current") == ""
+    assert git(wt1, "branch", "--show-current") == "feature\n"
 
 
 def test_new_starts_from_the_repositorys_default_branch_when_no_base_is_set(main: Path):
@@ -171,23 +172,23 @@ def test_new_starts_from_the_repositorys_default_branch_when_no_base_is_set(main
     _ = git(main, "commit", "--quiet", "--allow-empty", "--message", "On trunk")
     _ = git(main, "checkout", "--quiet", "-b", "spike")
     _ = git(main, "commit", "--quiet", "--allow-empty", "--message", "On spike")
-    result = launch("new", cwd=main)
+    result = launch("new", "feature", cwd=main)
     assert result.returncode == 0, result.stderr
-    assert "detached at trunk." in result.stdout
+    assert "Created the new branch feature from trunk.\n" in result.stdout
     wt1 = main.parent / "my-app-wt1"
     assert git(wt1, "log", "-1", "--format=%s").strip() == "On trunk"
 
 
 def test_new_stops_before_changing_anything_when_it_cannot_tell_where_to_start(main: Path):
     _ = git(main, "branch", "master")
-    result = launch("new", cwd=main)
+    result = launch("new", "feature", cwd=main)
     assert result.returncode == 1
     assert result.stderr.startswith("⚠️ Can't tell the default branch: there's no remote")
     assert not (main.parent / "my-app-wt1").exists()
 
 
 def test_list_shows_each_slot_in_use(main: Path):
-    _ = launch("new", cwd=main)
+    _ = launch("new", "feature", cwd=main)
     result = launch("list", cwd=main)
     assert result.returncode == 0, result.stderr
     lines = result.stdout.splitlines()
@@ -201,9 +202,9 @@ def test_list_shows_each_slot_in_use(main: Path):
 
 
 def test_new_stops_when_every_slot_is_in_use(main: Path):
-    _ = launch("new", cwd=main)
-    _ = launch("new", cwd=main)
-    result = launch("new", cwd=main)
+    _ = launch("new", "one", cwd=main)
+    _ = launch("new", "two", cwd=main)
+    result = launch("new", "three", cwd=main)
     assert result.returncode == 1
     assert result.stderr.startswith("⚠️ All 2 worktree slots are in use.\n")
 
@@ -214,7 +215,7 @@ def test_removing_a_free_slot_has_nothing_to_do(main: Path):
 
 
 def test_removing_a_worktree_needs_its_name_typed_at_a_terminal(main: Path):
-    _ = launch("new", cwd=main)
+    _ = launch("new", "feature", cwd=main)
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
     assert result.stderr.startswith("⚠️ No terminal to confirm at.")
@@ -222,7 +223,7 @@ def test_removing_a_worktree_needs_its_name_typed_at_a_terminal(main: Path):
 
 
 def test_a_worktree_with_uncommitted_changes_is_not_removed(main: Path):
-    _ = launch("new", cwd=main)
+    _ = launch("new", "feature", cwd=main)
     _ = (main.parent / "my-app-wt1" / "draft.txt").write_text("unsaved")
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
@@ -230,8 +231,9 @@ def test_a_worktree_with_uncommitted_changes_is_not_removed(main: Path):
 
 
 def test_a_worktree_with_commits_on_no_branch_is_not_removed(main: Path):
-    _ = launch("new", cwd=main)
+    _ = launch("new", "feature", cwd=main)
     wt1 = main.parent / "my-app-wt1"
+    _ = git(wt1, "switch", "--quiet", "--detach")
     _ = git(wt1, "commit", "--quiet", "--allow-empty", "--message", "Work in progress")
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
@@ -259,11 +261,9 @@ def in_agent_pool(main: Path, settings: str) -> None:
 
 
 def on_a_branch(main: Path) -> Path:
-    """Creates wt1 and checks out a branch, feature, in it."""
-    _ = launch("new", cwd=main)
-    wt1 = main.parent / "my-app-wt1"
-    _ = git(wt1, "switch", "--quiet", "--create", "feature")
-    return wt1
+    """Creates wt1 on a branch, feature."""
+    _ = launch("new", "feature", cwd=main)
+    return main.parent / "my-app-wt1"
 
 
 @pytest.mark.parametrize("settings", [".config/agent-worktrees.toml", "agent-worktrees.toml"])
@@ -321,7 +321,8 @@ def test_a_detached_worktree_skips_the_agent_slot_check(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     in_agent_pool(main, ".config/agent-worktrees.toml")
-    _ = launch("new", cwd=main)
+    wt1 = on_a_branch(main)
+    _ = git(wt1, "switch", "--quiet", "--detach")
     log = fake_devbox(tmp_path, monkeypatch, "exit 1")
     result = launch("rm", "wt1", cwd=main)
     assert result.stderr.startswith("⚠️ No terminal to confirm at.")
@@ -373,3 +374,160 @@ def test_without_the_machine_config_it_says_how_to_create_it(main: Path, tmp_pat
     result = launch("list", cwd=main)
     assert result.returncode == 1
     assert "Copy config.example.toml there and set your domain." in result.stderr
+
+
+def commit(repo: Path, message: str) -> None:
+    _ = git(repo, "commit", "--quiet", "--allow-empty", "--message", message)
+
+
+def last_subject(repo: Path, revision: str = "HEAD") -> str:
+    return git(repo, "log", "-1", "--format=%s", revision).strip()
+
+
+@pytest.fixture
+def colleague(main: Path) -> Path:
+    """Another clone of a remote that main is published to, so its pushes are news to main."""
+    remote = main.parent / "remote.git"
+    _ = git(main, "init", "--quiet", "--bare", "--initial-branch", "main", str(remote))
+    _ = git(main, "remote", "add", "origin", str(remote))
+    _ = git(main, "push", "--quiet", "--set-upstream", "origin", "main")
+    _ = git(main, "remote", "set-head", "origin", "main")
+    clone = main.parent / "colleague"
+    _ = git(main, "clone", "--quiet", str(remote), str(clone))
+    return clone
+
+
+def push(repo: Path, branch: str, message: str) -> None:
+    """Commits on branch in repo, made from what it has checked out if need be, and pushes it."""
+    if git(repo, "branch", "--show-current").strip() != branch:
+        _ = git(repo, "switch", "--quiet", "--create", branch)
+    commit(repo, message)
+    _ = git(repo, "push", "--quiet", "origin", branch)
+
+
+def created(result: subprocess.CompletedProcess[str]) -> str:
+    """What new says of the branch, under its status line."""
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    return lines[lines.index("✅ Created wt1.") + 1]
+
+
+def test_new_needs_a_branch(main: Path):
+    result = launch("new", cwd=main)
+    assert result.returncode == 2
+    assert not (main.parent / "my-app-wt1").exists()
+
+
+def test_new_refuses_a_name_git_does_not_allow(main: Path):
+    result = launch("new", "a..b", cwd=main)
+    assert (result.returncode, result.stderr) == (1, "⚠️ a..b isn't a valid branch name.\n")
+
+
+def test_new_refuses_a_branch_another_worktree_has(main: Path):
+    result = launch("new", "main", cwd=main)
+    assert (result.returncode, result.stderr) == (
+        1,
+        f"⚠️ main is already checked out in {main.resolve()}.\n",
+    )
+
+
+def test_new_checks_out_an_existing_branch(main: Path):
+    _ = git(main, "branch", "feature")
+    commit(main, "Later on main")
+    assert created(launch("new", "feature", cwd=main)) == "Checked out the existing branch feature."
+    assert last_subject(main.parent / "my-app-wt1") == "Start"
+
+
+def test_new_starts_from_the_base_the_project_sets(main: Path):
+    settings = main / ".config" / "ianf-worktree-env.toml"
+    _ = settings.write_text(SETTINGS.replace("slots = 2", 'slots = 2\nbase = "develop"'))
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Branch from develop")
+    _ = git(main, "switch", "--quiet", "--create", "develop")
+    commit(main, "On develop")
+    _ = git(main, "switch", "--quiet", "main")
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == "Created the new branch feature from develop."
+    assert last_subject(main.parent / "my-app-wt1") == "On develop"
+
+
+def test_a_new_branch_starts_from_the_remotes_base_when_the_local_one_is_behind(
+    main: Path, colleague: Path
+):
+    push(colleague, "main", "From a colleague")
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == "Created the new branch feature from origin/main."
+    wt1 = main.parent / "my-app-wt1"
+    assert last_subject(wt1) == "From a colleague"
+    assert last_subject(main, "main") == "Start"
+    assert git(wt1, "for-each-ref", "--format=%(upstream)", "refs/heads/feature").strip() == ""
+
+
+@pytest.mark.usefixtures("colleague")
+def test_a_new_branch_includes_the_local_bases_unpushed_commits(main: Path):
+    commit(main, "Unpushed")
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == "Created the new branch feature from main."
+    assert last_subject(main.parent / "my-app-wt1") == "Unpushed"
+
+
+def test_new_stops_when_the_base_has_diverged_from_the_remotes(main: Path, colleague: Path):
+    push(colleague, "main", "From a colleague")
+    commit(main, "Unpushed")
+    result = launch("new", "feature", cwd=main)
+    assert result.returncode == 1
+    assert "⚠️ main and origin/main have diverged" in result.stderr
+    assert not (main.parent / "my-app-wt1").exists()
+
+
+def test_a_new_branch_starts_from_the_local_base_with_a_warning_when_it_cannot_fetch(
+    main: Path, colleague: Path
+):
+    push(colleague, "main", "From a colleague")
+    _ = git(main, "fetch", "--quiet")
+    _ = git(main, "remote", "set-url", "origin", str(main.parent / "gone.git"))
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == "Created the new branch feature from main."
+    assert "⚠️ Couldn't fetch from origin, so what's here may be out of date.\n" in result.stderr
+    assert last_subject(main.parent / "my-app-wt1") == "Start"
+
+
+def test_new_checks_out_a_branch_only_the_remote_has_and_tracks_it(main: Path, colleague: Path):
+    push(colleague, "feature", "A colleague's feature")
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == "Checked out the existing branch feature from origin."
+    wt1 = main.parent / "my-app-wt1"
+    assert last_subject(wt1) == "A colleague's feature"
+    assert git(wt1, "rev-parse", "--abbrev-ref", "@{upstream}").strip() == "origin/feature"
+
+
+def test_new_fast_forwards_an_existing_branch_that_is_behind(main: Path, colleague: Path):
+    push(colleague, "feature", "First")
+    _ = git(main, "fetch", "--quiet")
+    _ = git(main, "branch", "feature", "origin/feature")
+    push(colleague, "feature", "Second")
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == (
+        "Checked out the existing branch feature, fast-forwarded to origin's."
+    )
+    assert last_subject(main.parent / "my-app-wt1") == "Second"
+
+
+def test_new_leaves_an_existing_branch_that_has_diverged_as_it_is(main: Path, colleague: Path):
+    push(colleague, "feature", "Theirs")
+    _ = git(main, "switch", "--quiet", "--create", "feature")
+    commit(main, "Ours")
+    _ = git(main, "switch", "--quiet", "main")
+    result = launch("new", "feature", cwd=main)
+    assert created(result) == (
+        "Checked out the existing branch feature, which has diverged from origin's."
+    )
+    assert "⚠️ feature and origin/feature have diverged." in result.stderr
+    assert last_subject(main.parent / "my-app-wt1") == "Ours"
+
+
+def test_list_marks_a_worktree_switched_away_from_the_branch_it_was_made_for(main: Path):
+    wt1 = on_a_branch(main)
+    assert "⚠️" not in launch("list", cwd=main).stdout
+    _ = git(wt1, "switch", "--quiet", "--create", "other")
+    line = launch("list", cwd=main).stdout.splitlines()[1]
+    assert line.endswith("  other  ⚠️ made for feature")
