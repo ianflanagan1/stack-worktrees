@@ -1,6 +1,6 @@
-# worktree-env
+# stack-worktrees
 
-Give each slot's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"` does, so stacks don't share containers or volumes, and publish no fixed host ports, so they don't collide.
+Give each stack worktree's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"` does, so stacks don't share containers or volumes, and publish no fixed host ports, so they don't collide.
 
 ## Checks
 
@@ -33,7 +33,7 @@ tag on GitHub: `devbox.json` includes its `plugin.json` at that tag,
 `pyproject.toml` takes it as the `dev` dependency group, which pins every tool
 in `uv.lock`, and each task in `Taskfile.yml` runs the preset's task of the
 same name from the copy in `.venv`. Change a check, or the Python pin, in the
-preset, not here; it reaches worktree-env once the preset is released and both tags
+preset, not here; it reaches stack-worktrees once the preset is released and both tags
 here are raised, followed by `uv lock` and `task setup`.
 
 Read JSON and TOML with msgspec, into `@final` frozen dataclasses: the type
@@ -41,7 +41,7 @@ checker can't follow what `json` and `tomllib` return, and ruff reports them.
 
 Parallel agent sessions each work in a slot of the agent worktree pool
 (`task agent:start`; see `~/projects/go/agent-worktrees/README.md`), configured by
-`.config/agent-worktrees.toml`. A slot is at `~/agent-worktrees/cli/worktree-env/slot-NN`, so a
+`.config/agent-worktrees.toml`. A slot is at `~/agent-worktrees/cli/stack-worktrees/slot-NN`, so a
 path to anything outside the repository must not be relative. Each slot builds
 its own `.venv` from `uv.lock`, and copies the main checkout's `config.toml`.
 

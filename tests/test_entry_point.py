@@ -1,4 +1,4 @@
-"""The worktree-env command that uv installs into .venv/bin, run against a throwaway repository."""
+"""The stack-worktrees command uv installs into .venv/bin, run against a throwaway repository."""
 
 import os
 import subprocess
@@ -8,15 +8,15 @@ from pathlib import Path
 import pytest
 from cli_kit.outcome import Done
 
-from worktree_env import context
-from worktree_env.commands import rm
+from stack_worktrees import context
+from stack_worktrees.commands import rm
 
-BIN = Path(sys.prefix) / "bin" / "worktree-env"
+BIN = Path(sys.prefix) / "bin" / "stack-worktrees"
 
 SETTINGS = """\
 version = 1
 name = "myapp"
-slots = 2
+max-worktrees = 2
 env-file = "app/.env"
 up = ["sh", "-c", "echo started > up.txt"]
 refresh = ["sh", "-c", "echo refreshed > up.txt"]
@@ -34,7 +34,7 @@ def main(tmp_path: Path) -> Path:
     repo = tmp_path / "my-app"
     (repo / "app").mkdir(parents=True)
     (repo / ".config").mkdir()
-    _ = (repo / ".config" / "ianf-worktree-env.toml").write_text(SETTINGS)
+    _ = (repo / ".config" / "ianf-stack-worktrees.toml").write_text(SETTINGS)
     _ = (repo / ".gitignore").write_text("app/.env\nup.txt\n")
     _ = (repo / "app" / ".env").write_text("SECRET=abc\nAPP_URL=http://localhost:8080\n")
     _ = git(repo, "init", "--quiet", "--initial-branch", "main")
@@ -71,7 +71,7 @@ _GIT_HOOK_VARIABLES = (
 def machine_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     config = tmp_path / "config.toml"
     _ = config.write_text('domain = "dev.example.com"\n')
-    monkeypatch.setenv("WORKTREE_ENV_CONFIG", str(config))
+    monkeypatch.setenv("STACK_WORKTREES_CONFIG", str(config))
     # A git hook runs with variables that point git at the repository being committed, and fix
     # the commit's author and date. Inside the hook they would reach the tests' own repositories.
     for name in _GIT_HOOK_VARIABLES:
@@ -111,16 +111,16 @@ def test_help_lists_the_commands(main: Path):
 
 
 def test_a_project_without_its_settings_file_on_the_default_branch_is_named(main: Path):
-    _ = git(main, "rm", "--quiet", ".config/ianf-worktree-env.toml")
+    _ = git(main, "rm", "--quiet", ".config/ianf-stack-worktrees.toml")
     _ = git(main, "commit", "--quiet", "--message", "Drop the settings")
     result = launch("configure", cwd=main)
     assert result.returncode == 1
-    assert result.stderr.startswith("⚠️ No .config/ianf-worktree-env.toml on main.\n")
+    assert result.stderr.startswith("⚠️ No .config/ianf-stack-worktrees.toml on main.\n")
 
 
 def test_settings_are_read_as_committed_on_the_default_branch(main: Path):
     _ = git(main, "switch", "--quiet", "--create", "spike")
-    settings = main / ".config" / "ianf-worktree-env.toml"
+    settings = main / ".config" / "ianf-stack-worktrees.toml"
     _ = settings.write_text(SETTINGS.replace("myapp", "spike"))
     _ = git(main, "commit", "--quiet", "--all", "--message", "Rename on a branch")
     result = launch("configure", cwd=main)
@@ -129,12 +129,12 @@ def test_settings_are_read_as_committed_on_the_default_branch(main: Path):
 
 
 def test_edits_to_a_checkouts_own_copy_are_said_to_be_unused(main: Path):
-    settings = main / ".config" / "ianf-worktree-env.toml"
+    settings = main / ".config" / "ianf-stack-worktrees.toml"
     _ = settings.write_text(SETTINGS.replace("myapp", "edited"))
     result = launch("configure", cwd=main)
     assert result.returncode == 0, result.stderr
     assert result.stderr.startswith(
-        f"Your edits to {settings.resolve()} aren't used: .config/ianf-worktree-env.toml on main"
+        f"Your edits to {settings.resolve()} aren't used: .config/ianf-stack-worktrees.toml on main"
         + " is.\n"
     )
     assert "APP_URL=https://main.myapp.dev.example.com" in (main / "app" / ".env").read_text()
@@ -148,7 +148,7 @@ def test_configure_sets_the_main_checkouts_env_for_the_main_slot(main: Path):
     )
     assert (main / "app" / ".env").read_text() == (
         "SECRET=abc\nAPP_URL=https://main.myapp.dev.example.com\n"
-        "\n# Set by worktree-env\nCOMPOSE_PROJECT_NAME=my-app\n"
+        "\n# Set by stack-worktrees\nCOMPOSE_PROJECT_NAME=my-app\n"
     )
     assert launch("configure", cwd=main).stdout == "➖ app/.env is already set for main.\n"
 
@@ -165,7 +165,7 @@ def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_checkouts_
     ]
     assert (wt1 / "app" / ".env").read_text() == (
         "SECRET=abc\nAPP_URL=https://wt1.myapp.dev.example.com\n"
-        "\n# Set by worktree-env\nCOMPOSE_PROJECT_NAME=my-app-wt1\n"
+        "\n# Set by stack-worktrees\nCOMPOSE_PROJECT_NAME=my-app-wt1\n"
     )
     assert (wt1 / "up.txt").read_text() == "started\n"
     assert git(wt1, "branch", "--show-current") == "feature\n"
@@ -203,7 +203,7 @@ def test_list_shows_each_slot_in_use(main: Path):
         str(main.resolve()),
     ]
     assert lines[1].split()[:2] == ["wt1", "https://wt1.myapp.dev.example.com"]
-    assert lines[-1] == "➖ 1 of 2 worktree slots in use."
+    assert lines[-1] == "➖ 1 of 2 stack worktrees in use."
 
 
 def test_new_stops_when_every_slot_is_in_use(main: Path):
@@ -211,7 +211,7 @@ def test_new_stops_when_every_slot_is_in_use(main: Path):
     _ = launch("new", "two", cwd=main)
     result = launch("new", "three", cwd=main)
     assert result.returncode == 1
-    assert result.stderr.startswith("⚠️ All 2 worktree slots are in use.\n")
+    assert result.stderr.startswith("⚠️ All 2 stack worktrees are in use.\n")
 
 
 def test_removing_a_free_slot_has_nothing_to_do(main: Path):
@@ -285,7 +285,7 @@ def test_a_worktree_whose_branch_agent_slots_still_work_for_is_not_removed(
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
     assert result.stderr == (
-        "⚠️ Agent slots are still working for feature, which removing wt1 could strand.\n"
+        "⚠️ Pool slots are still working for feature, which removing wt1 could strand.\n"
         "slot-01  held by a live session\n"
         "slot-03  2 commits not in feature\n"
         "Land or discard their work first: `task agent:land` from inside the slot, or"
@@ -304,7 +304,7 @@ def test_a_worktree_is_not_removed_when_it_cannot_tell_which_agent_slots_work_fo
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
     assert result.stderr == (
-        "⚠️ Can't tell whether agent slots are working for feature, so wt1 wasn't removed.\n"
+        "⚠️ Can't tell whether pool slots are working for feature, so wt1 wasn't removed.\n"
         "devbox run -- task agent:in-use BRANCH=feature failed:\n"
         'task: No tasks with name "in-use"\n'
     )
@@ -355,8 +355,8 @@ def test_a_checkout_outside_the_pool_is_not_configured(main: Path):
     result = launch("configure", cwd=elsewhere)
     assert (result.returncode, result.stderr) == (
         1,
-        f"⚠️ {elsewhere.resolve()} isn't in a slot.\n"
-        + "Slots are the main checkout and its siblings my-app-wt1 to my-app-wt2.\n",
+        f"⚠️ {elsewhere.resolve()} isn't a stack worktree.\n"
+        + "Stack worktrees are the main checkout and its siblings my-app-wt1 to my-app-wt2.\n",
     )
 
 
@@ -370,7 +370,7 @@ def test_configure_sets_a_numbered_siblings_env_for_its_own_slot(main: Path):
     assert result.stdout.startswith("✅ Set app/.env for wt2.\nhttps://wt2.myapp.dev.example.com\n")
     assert (wt2 / "app" / ".env").read_text() == (
         "SECRET=abc\n"
-        "\n# Set by worktree-env\nCOMPOSE_PROJECT_NAME=my-app-wt2\nAPP_URL=https://wt2.myapp.dev.example.com\n"
+        "\n# Set by stack-worktrees\nCOMPOSE_PROJECT_NAME=my-app-wt2\nAPP_URL=https://wt2.myapp.dev.example.com\n"
     )
 
 
@@ -444,8 +444,10 @@ def test_new_checks_out_an_existing_branch(main: Path):
 
 
 def test_new_starts_from_the_base_the_project_sets(main: Path):
-    settings = main / ".config" / "ianf-worktree-env.toml"
-    _ = settings.write_text(SETTINGS.replace("slots = 2", 'slots = 2\nbase = "develop"'))
+    settings = main / ".config" / "ianf-stack-worktrees.toml"
+    _ = settings.write_text(
+        SETTINGS.replace("max-worktrees = 2", 'max-worktrees = 2\nbase-branch = "develop"')
+    )
     _ = git(main, "commit", "--quiet", "--all", "--message", "Branch from develop")
     _ = git(main, "switch", "--quiet", "--create", "develop")
     commit(main, "On develop")
@@ -549,7 +551,7 @@ def test_refresh_runs_the_projects_command_in_the_checkout_it_is_run_in(main: Pa
 
 
 def test_refresh_needs_the_project_to_set_a_command(main: Path):
-    settings = main / ".config" / "ianf-worktree-env.toml"
+    settings = main / ".config" / "ianf-stack-worktrees.toml"
     kept = [line for line in SETTINGS.splitlines() if not line.startswith("refresh")]
     _ = settings.write_text("\n".join(kept))
     _ = git(main, "commit", "--quiet", "--all", "--message", "Drop refresh")

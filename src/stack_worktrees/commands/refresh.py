@@ -1,4 +1,4 @@
-"""`worktree-env refresh`: bring this checkout's stack up to date with its code."""
+"""`stack-worktrees refresh`: bring this checkout's stack up to date with its code."""
 
 import argparse
 from typing import final
@@ -6,8 +6,8 @@ from typing import final
 from cli_kit import cli
 from cli_kit.outcome import Done, Precondition
 
-from worktree_env import context, slots
-from worktree_env.context import Context
+from stack_worktrees import context, names
+from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
 Runs the project's refresh command in this checkout, which brings its running stack up to date with
@@ -33,16 +33,16 @@ def register(subparsers: cli.Subparsers) -> None:
 
 
 def refresh(ctx: Context) -> Done:
-    slot = ctx.slot_of(ctx.here)
-    if slot is None:
-        raise Precondition(f"{ctx.here} isn't in a slot, so it has no stack.")
+    name = ctx.name_of(ctx.here)
+    if name is None:
+        raise Precondition(f"{ctx.here} isn't a stack worktree, so it has no stack.")
     if not ctx.project.refresh:
         raise Precondition(
             "The project sets no refresh command.",
-            "Set refresh in .config/ianf-worktree-env.toml.",
+            "Set refresh in .config/ianf-stack-worktrees.toml.",
         )
     context.run_in(ctx.here, ctx.project.refresh)
     return Done(
-        f"Refreshed {slot}.",
-        f"https://{slots.host(slot, ctx.project.name, ctx.machine.domain)}",
+        f"Refreshed {name}.",
+        f"https://{names.host(name, ctx.project.name, ctx.machine.domain)}",
     )

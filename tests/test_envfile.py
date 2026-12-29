@@ -1,4 +1,4 @@
-from worktree_env.envfile import apply
+from stack_worktrees.envfile import apply
 
 
 def test_an_existing_variable_is_set_in_place_and_every_other_line_is_kept():
@@ -10,20 +10,20 @@ def test_an_existing_variable_is_set_in_place_and_every_other_line_is_kept():
 
 def test_a_missing_variable_is_added_at_the_end():
     assert apply("SECRET=abc\n", {"APP_HOST": "x"}) == (
-        "SECRET=abc\n\n# Set by worktree-env\nAPP_HOST=x\n"
+        "SECRET=abc\n\n# Set by stack-worktrees\nAPP_HOST=x\n"
     )
 
 
 def test_a_file_ending_without_a_newline_gets_one_before_added_variables():
     assert (
         apply("SECRET=abc", {"APP_HOST": "x"})
-        == "SECRET=abc\n\n# Set by worktree-env\nAPP_HOST=x\n"
+        == "SECRET=abc\n\n# Set by stack-worktrees\nAPP_HOST=x\n"
     )
 
 
 def test_a_commented_out_variable_is_left_alone_and_the_variable_is_added():
     assert apply("# APP_URL=old\n", {"APP_URL": "new"}) == (
-        "# APP_URL=old\n\n# Set by worktree-env\nAPP_URL=new\n"
+        "# APP_URL=old\n\n# Set by stack-worktrees\nAPP_URL=new\n"
     )
 
 

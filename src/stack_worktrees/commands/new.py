@@ -1,4 +1,4 @@
-"""`worktree-env new <branch>`: create a worktree for a branch in the lowest free slot and start
+"""`stack-worktrees new <branch>`: create a worktree for a branch in the lowest free name and start
 its stack."""
 
 import argparse
@@ -10,12 +10,12 @@ from cli_kit import cli, proc
 from cli_kit.outcome import Done, Precondition, changed, starting
 from git_default_branch import default_branch
 
-from worktree_env import branches, context, envfile, made_for, settings, slots
-from worktree_env.context import Context
-from worktree_env.standing import Standing
+from stack_worktrees import branches, context, envfile, made_for, names, settings
+from stack_worktrees.context import Context
+from stack_worktrees.standing import Standing
 
 _DESCRIPTION = """\
-Creates a worktree for a branch in the lowest free slot, beside the main checkout as <main>-wt<n>.
+Creates a worktree for a branch in the lowest free name, beside the main checkout as <main>-wt<n>.
 
 It fetches first. A branch that exists, here or on the remote, is checked out, and fast-forwarded
 when it's only behind the remote's. Any other name makes a new branch, from the project's base
@@ -23,7 +23,7 @@ branch, or the repository's default branch when it sets none: from the local cop
 when the local one is behind it. The base branch itself is never moved.
 
 The worktree's .env file starts as a copy of the main checkout's, so it has the same secrets, with
-the slot's own URL and compose project set. Then it runs the project's up command there, to start
+its own URL and compose project set. Then it runs the project's up command there, to start
 the stack.
 
 Keep a worktree on its branch. For another branch, make another worktree.
@@ -55,14 +55,14 @@ def register(subparsers: cli.Subparsers) -> None:
 def new(ctx: Context, branch: str) -> Done:
     project = ctx.project
     used = ctx.used()
-    slot = slots.lowest_free(set(used) | {slots.MAIN}, project.slots)
-    if slot is None:
+    name = names.lowest_free(set(used) | {names.MAIN}, project.max_worktrees)
+    if name is None:
         raise Precondition(
-            f"All {project.slots} worktree slots are in use.",
-            *(f"{s}  {w.path}" for s, w in sorted(used.items()) if s != slots.MAIN),
-            "Remove one with `worktree-env rm <slot>`.",
+            f"All {project.max_worktrees} stack worktrees are in use.",
+            *(f"{s}  {w.path}" for s, w in sorted(used.items()) if s != names.MAIN),
+            "Remove one with `stack-worktrees rm <name>`.",
         )
-    path = slots.path_for(slot, ctx.main)
+    path = names.path_for(name, ctx.main)
     if path.exists():
         raise Precondition(f"{path} already exists, but isn't a worktree.", "Move it away first.")
     main_env = ctx.main / project.env_file
@@ -78,20 +78,20 @@ def new(ctx: Context, branch: str) -> Done:
     changed(f"Created {path}. {how}")
     made_for.record(path, branch)
 
-    values = settings.values(project, slot, ctx.machine.domain, path.name)
+    values = settings.values(project, name, ctx.machine.domain, path.name)
     env = path / project.env_file
     env.parent.mkdir(parents=True, exist_ok=True)
     _ = env.write_text(envfile.apply(main_env.read_text(), values))
-    changed(f"Wrote {project.env_file} for {slot}.")
+    changed(f"Wrote {project.env_file} for {name}.")
 
     if project.up:
         context.run_in(path, project.up)
         changed(f"Ran {' '.join(project.up)}.")
 
     return Done(
-        f"Created {slot}.",
+        f"Created {name}.",
         how,
-        f"https://{slots.host(slot, project.name, ctx.machine.domain)}",
+        f"https://{names.host(name, project.name, ctx.machine.domain)}",
         str(path),
     )
 
@@ -128,12 +128,12 @@ def _add_worktree(ctx: Context, path: Path, branch: str) -> str:
 
 def _start(ctx: Context, remote: str | None, *, fetched: bool) -> tuple[str, str]:
     """The ref a new branch starts from, and its name for a person."""
-    base = ctx.project.base or default_branch(ctx.main, ask_remote=True)
+    base = ctx.project.base_branch or default_branch(ctx.main, ask_remote=True)
     if base is None:
         raise Precondition(
             "Can't tell which branch to start the worktree from.",
-            "Set base in .config/ianf-worktree-env.toml, or the repository's default branch"
-            + " with: git config default-branch.name <branch>",
+            "Set base-branch in .config/ianf-stack-worktrees.toml, or the repository's default"
+            + " branch with: git config default-branch.name <branch>",
         )
     standing = branches.standing(ctx.main, base, remote, fetched=fetched)
     match standing:

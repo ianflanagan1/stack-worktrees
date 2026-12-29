@@ -1,6 +1,6 @@
 import pytest
 
-from worktree_env.standing import Standing, compared
+from stack_worktrees.standing import Standing, compared
 
 
 @pytest.mark.parametrize(

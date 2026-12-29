@@ -1,12 +1,12 @@
 [project]
-name = "worktree-env"
+name = "stack-worktrees"
 version = "0.1.0"
-description = "Gives each git worktree of a project its own HTTPS hostname and environment, from a fixed pool of slots, and creates and removes them."
+description = "Gives each branch you work on a git worktree with its own HTTPS hostname, environment and containers, and creates and removes them."
 requires-python = ">=3.13"
 dependencies = ["cli-kit", "repo-settings", "git-default-branch", "msgspec>=0.19"]
 
 [project.scripts]
-worktree-env = "worktree_env.__main__:main"
+stack-worktrees = "stack_worktrees.__main__:main"
 
 [tool.uv.sources]
 cli-kit = { git = "https://github.com/ianflanagan1/cli-kit", branch = "main" }

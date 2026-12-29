@@ -7,7 +7,7 @@ from pathlib import Path
 from cli_kit import proc
 from git_default_branch import remote_to_ask
 
-from worktree_env.standing import Standing, compared
+from stack_worktrees.standing import Standing, compared
 
 _FETCH_TIMEOUT_SECONDS = 60
 

@@ -1,6 +1,6 @@
-"""The two configs: a project's, in its .config/ianf-worktree-env.toml, and this machine's, in the
-tool's config.toml. Each is read from a parsed TOML table into a value, or an Invalid saying what's
-wrong."""
+"""The two configs: a project's, in its .config/ianf-stack-worktrees.toml, and this machine's, in
+the tool's config.toml. Each is read from a parsed TOML table into a value, or an Invalid saying
+what's wrong."""
 
 import re
 import string
@@ -12,10 +12,11 @@ from typing import final
 
 import msgspec
 
-FILE = ".config/ianf-worktree-env.toml"
-PLACEHOLDERS = ("slot", "host", "dir")
+FILE = ".config/ianf-stack-worktrees.toml"
+PLACEHOLDERS = ("worktree", "host", "dir")
 LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
-_MOST_SLOTS = 99
+_MOST_WORKTREES = 99
+_KEYS = {"name", "max-worktrees", "base-branch", "env-file", "env", "up", "refresh", "down"}
 
 
 @final
@@ -30,7 +31,7 @@ class Invalid:
 
 
 class Version(IntEnum):
-    """The versions of ianf-worktree-env.toml's format worktree-env reads."""
+    """The versions of ianf-stack-worktrees.toml's format stack-worktrees reads."""
 
     V1 = 1
 
@@ -38,11 +39,11 @@ class Version(IntEnum):
 @final
 @dataclass(frozen=True)
 class Project:
-    name: str  # the DNS label under the domain: <slot>.<name>.<domain>
-    slots: int  # how many worktrees besides the main checkout
-    base: str | None  # the branch a new worktree starts from; None for the default branch
+    name: str  # the DNS label under the domain: <worktree>.<name>.<domain>
+    max_worktrees: int  # how many worktrees besides the main checkout
+    base_branch: str | None  # the branch a new worktree starts from; None for the default branch
     env_file: Path  # relative to the checkout
-    env: dict[str, str]  # variables to set in env_file, with {slot}, {host} and {dir}
+    env: dict[str, str]  # variables to set in env_file, with {worktree}, {host} and {dir}
     up: tuple[str, ...]  # run in a new worktree, to start its stack
     refresh: tuple[str, ...]  # run in a worktree, to bring its stack up to date with its code
     down: tuple[str, ...]  # run before removing a worktree, to stop its stack and delete its data
@@ -56,18 +57,20 @@ class Machine:
 
 def project(table: Mapping[str, object]) -> Project | Invalid:
     """A project from the settings in version 1 of its file."""
+    if unknown_keys := sorted(set(table) - _KEYS):
+        return Invalid(f"There's no setting {unknown_keys[0]}.", f"Use {', '.join(sorted(_KEYS))}.")
     name = table.get("name")
     if not isinstance(name, str) or not re.fullmatch(LABEL, name):
         return Invalid(
             "name must be a DNS label.",
             "Lowercase letters, digits and inner hyphens, at most 63 characters.",
         )
-    slots = table.get("slots", 9)
-    if type(slots) is not int or not 1 <= slots <= _MOST_SLOTS:
-        return Invalid(f"slots must be a whole number from 1 to {_MOST_SLOTS}.")
-    base = table.get("base")
-    if base is not None and (not isinstance(base, str) or not base):
-        return Invalid("base must name a branch.")
+    max_worktrees = table.get("max-worktrees", 9)
+    if type(max_worktrees) is not int or not 1 <= max_worktrees <= _MOST_WORKTREES:
+        return Invalid(f"max-worktrees must be a whole number from 1 to {_MOST_WORKTREES}.")
+    base_branch = table.get("base-branch")
+    if base_branch is not None and (not isinstance(base_branch, str) or not base_branch):
+        return Invalid("base-branch must name a branch.")
     env_file = table.get("env-file")
     if not isinstance(env_file, str) or not env_file:
         return Invalid("env-file must name the checkout's .env file.")
@@ -85,7 +88,7 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
         if unknown:
             return Invalid(
                 f"env.{key} uses an unknown placeholder: {{{unknown[0]}}}.",
-                "Use {slot}, {host} or {dir}.",
+                "Use {worktree}, {host} or {dir}.",
             )
 
     up = _command("up", table.get("up"))
@@ -98,7 +101,7 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
     if isinstance(down, Invalid):
         return down
 
-    return Project(name, slots, base, Path(env_file), env, up, refresh, down)
+    return Project(name, max_worktrees, base_branch, Path(env_file), env, up, refresh, down)
 
 
 def _command(key: str, setting: object) -> tuple[str, ...] | Invalid:

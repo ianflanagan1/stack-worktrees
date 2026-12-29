@@ -385,7 +385,7 @@ wheels = [
 ]
 
 [[package]]
-name = "worktree-env"
+name = "stack-worktrees"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

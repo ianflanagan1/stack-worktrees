@@ -14,7 +14,7 @@ def apply(text: str, values: dict[str, str]) -> str:
             lines[i] = _assignment(match[1], values[match[1]])
             _ = missing.pop(match[1], None)
     if missing:
-        lines += ["", "# Set by worktree-env", *(_assignment(k, v) for k, v in missing.items())]
+        lines += ["", "# Set by stack-worktrees", *(_assignment(k, v) for k, v in missing.items())]
     return "\n".join(lines) + "\n" if lines else ""
 
 

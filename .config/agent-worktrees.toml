@@ -7,7 +7,7 @@
 land_verify = "pre-commit"
 
 # config.toml holds your domain, and git ignores it. A slot copies the main
-# checkout's, so worktree-env run from the slot reads the same settings.
+# checkout's, so stack-worktrees run from the slot reads the same settings.
 copy = ["config.toml"]
 
 # Each watched lockfile's setup command, run in a slot when the lockfile

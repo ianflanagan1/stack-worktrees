@@ -15,13 +15,13 @@ from cli_kit import proc
 from cli_kit.outcome import Failure, Precondition
 from repo_settings import Missing, Settings, Source, Unlocatable
 
-from worktree_env import config, slots
-from worktree_env.config import Invalid, Machine, Project, Version
-from worktree_env.worktrees import Worktree, parse
+from stack_worktrees import config, names
+from stack_worktrees.config import Invalid, Machine, Project, Version
+from stack_worktrees.worktrees import Worktree, parse
 
 # The tool's root: .venv's parent, as `uv sync` builds it there. Gitignored, as each machine has
-# its own. WORKTREE_ENV_CONFIG names another file.
-CONFIG = Path(os.environ.get("WORKTREE_ENV_CONFIG") or Path(sys.prefix).parent / "config.toml")
+# its own. STACK_WORKTREES_CONFIG names another file.
+CONFIG = Path(os.environ.get("STACK_WORKTREES_CONFIG") or Path(sys.prefix).parent / "config.toml")
 
 
 @final
@@ -33,12 +33,12 @@ class Context:
     machine: Machine
     worktrees: list[Worktree]
 
-    def slot_of(self, path: Path) -> str | None:
-        return slots.slot_of(path, self.main, self.project.slots)
+    def name_of(self, path: Path) -> str | None:
+        return names.name_of(path, self.main, self.project.max_worktrees)
 
     def used(self) -> dict[str, Worktree]:
-        """Each slot in use, with its worktree."""
-        return {slot: w for w in self.worktrees if (slot := self.slot_of(w.path)) is not None}
+        """Each name in use, with its worktree."""
+        return {name: w for w in self.worktrees if (name := self.name_of(w.path)) is not None}
 
 
 def load() -> Context:
@@ -53,14 +53,16 @@ def load() -> Context:
 
 def _project(here: Path) -> Project:
     """The project's settings as committed on the default branch, which every new worktree starts
-    from, so every checkout goes by the same slots. Says so on stderr when this checkout's own copy
+    from, so every checkout goes by the same names. Says so on stderr when this checkout's own copy
     differs, as its edits aren't used until they're committed there."""
     settings = repo_settings.read(Source.LOCAL_DEFAULT_BRANCH, here, config.FILE, Version)
     match settings:
         case Settings():
             pass
         case Missing():
-            raise Precondition(f"No {settings.where}.", "Add one, as worktree-env's README shows.")
+            raise Precondition(
+                f"No {settings.where}.", "Add one, as stack-worktrees's README shows."
+            )
         case Unlocatable() | repo_settings.Invalid():
             raise Precondition(settings.message, *settings.details)
         case _:

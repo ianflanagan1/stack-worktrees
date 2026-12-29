@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from worktree_env.worktrees import Worktree, parse
+from stack_worktrees.worktrees import Worktree, parse
 
 PORCELAIN = """\
 worktree /home/me/projects/my-app

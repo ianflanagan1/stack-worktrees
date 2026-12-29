@@ -1,18 +1,18 @@
 from pathlib import Path
 
-from worktree_env.slots import MAIN, host, lowest_free, path_for, slot_of
+from stack_worktrees.names import MAIN, host, lowest_free, name_of, path_for
 
 PROJECTS = Path("/home/me/projects")
 MAIN_CHECKOUT = PROJECTS / "my-app"
 
 
 def test_the_main_checkout_is_the_main_slot():
-    assert slot_of(MAIN_CHECKOUT, MAIN_CHECKOUT, 9) == MAIN
+    assert name_of(MAIN_CHECKOUT, MAIN_CHECKOUT, 9) == MAIN
 
 
 def test_a_sibling_named_after_the_main_checkout_with_a_slot_number_is_that_slot():
-    assert slot_of(PROJECTS / "my-app-wt1", MAIN_CHECKOUT, 9) == "wt1"
-    assert slot_of(PROJECTS / "my-app-wt9", MAIN_CHECKOUT, 9) == "wt9"
+    assert name_of(PROJECTS / "my-app-wt1", MAIN_CHECKOUT, 9) == "wt1"
+    assert name_of(PROJECTS / "my-app-wt9", MAIN_CHECKOUT, 9) == "wt9"
 
 
 def test_a_worktree_anywhere_else_or_numbered_outside_the_pool_has_no_slot():
@@ -25,7 +25,7 @@ def test_a_worktree_anywhere_else_or_numbered_outside_the_pool_has_no_slot():
         PROJECTS / "nested" / "my-app-wt1",
         PROJECTS / "other-app-wt1",
     ):
-        assert slot_of(path, MAIN_CHECKOUT, 9) is None, path
+        assert name_of(path, MAIN_CHECKOUT, 9) is None, path
 
 
 def test_a_slot_lives_beside_the_main_checkout():

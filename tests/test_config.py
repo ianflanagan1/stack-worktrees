@@ -4,10 +4,10 @@ from pathlib import Path
 import jsonschema
 import msgspec
 
-from worktree_env.config import Invalid, Machine, Project, machine, project
+from stack_worktrees.config import Invalid, Machine, Project, machine, project
 
 ROOT = Path(__file__).parent.parent
-SCHEMA = ROOT / "schema" / "ianf-worktree-env.v1.json"
+SCHEMA = ROOT / "schema" / "ianf-stack-worktrees.v1.json"
 PROJECT = {
     "name": "myapp",
     "env-file": "app/.env",
@@ -21,8 +21,8 @@ PROJECT = {
 def test_a_project_is_read_from_its_settings():
     assert project(PROJECT) == Project(
         name="myapp",
-        slots=9,
-        base=None,
+        max_worktrees=9,
+        base_branch=None,
         env_file=Path("app/.env"),
         env={"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
         up=("task", "setup"),
@@ -31,17 +31,17 @@ def test_a_project_is_read_from_its_settings():
     )
 
 
-def test_a_project_may_leave_out_its_commands_and_set_its_slots_and_base():
+def test_a_project_may_leave_out_its_commands_and_set_its_max_worktrees_and_base_branch():
     table: dict[str, object] = {
         "name": "myapp",
         "env-file": ".env",
-        "slots": 3,
-        "base": "trunk",
+        "max-worktrees": 3,
+        "base-branch": "trunk",
         "env": {},
     }
     read = project(table)
     assert isinstance(read, Project)
-    assert (read.slots, read.base, read.up, read.refresh, read.down) == (
+    assert (read.max_worktrees, read.base_branch, read.up, read.refresh, read.down) == (
         3,
         "trunk",
         (),
@@ -62,17 +62,17 @@ def test_a_project_must_name_its_env_file():
     assert isinstance(project(table), Invalid)
 
 
-def test_slots_must_be_between_1_and_99():
-    for slots in (0, 100, "9", True):
-        read = project(PROJECT | {"slots": slots})
-        assert isinstance(read, Invalid), slots
+def test_max_worktrees_must_be_between_1_and_99():
+    for count in (0, 100, "9", True):
+        read = project(PROJECT | {"max-worktrees": count})
+        assert isinstance(read, Invalid), count
 
 
 def test_an_env_value_may_only_use_known_placeholders():
     table = PROJECT | {"env": {"A": "{hots}"}}
     assert project(table) == Invalid(
         "env.A uses an unknown placeholder: {hots}.",
-        "Use {slot}, {host} or {dir}.",
+        "Use {worktree}, {host} or {dir}.",
     )
 
 
@@ -107,3 +107,9 @@ def test_the_readme_s_example_is_a_project():
     settings = msgspec.toml.decode(example[1], type=dict[str, object])
     del settings["version"]
     assert isinstance(project(settings), Project)
+
+
+def test_a_setting_that_does_not_exist_is_named():
+    read = project(PROJECT | {"base": "develop"})
+    assert isinstance(read, Invalid)
+    assert read.message == "There's no setting base."
