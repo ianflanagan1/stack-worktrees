@@ -258,11 +258,11 @@ def fake_devbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, script: str) ->
     return log
 
 
-def in_agent_pool(main: Path, settings: str) -> None:
+def in_pool(main: Path, settings: str) -> None:
     (main / settings).parent.mkdir(exist_ok=True)
     _ = (main / settings).write_text('land_verify = "check"\n')
     _ = git(main, "add", settings)
-    _ = git(main, "commit", "--quiet", "--message", "Join the agent pool")
+    _ = git(main, "commit", "--quiet", "--message", "Join the worktree pool")
 
 
 def on_a_branch(main: Path) -> Path:
@@ -271,11 +271,11 @@ def on_a_branch(main: Path) -> Path:
     return main.parent / "my-app-wt1"
 
 
-@pytest.mark.parametrize("settings", [".config/agent-worktrees.toml", "agent-worktrees.toml"])
-def test_a_worktree_whose_branch_agent_slots_still_work_for_is_not_removed(
+@pytest.mark.parametrize("settings", [".config/pool-worktrees.toml", "pool-worktrees.toml"])
+def test_a_worktree_whose_branch_pool_slots_still_work_for_is_not_removed(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str
 ):
-    in_agent_pool(main, settings)
+    in_pool(main, settings)
     wt1 = on_a_branch(main)
     log = fake_devbox(
         tmp_path,
@@ -288,44 +288,44 @@ def test_a_worktree_whose_branch_agent_slots_still_work_for_is_not_removed(
         "⚠️ Pool slots are still working for feature, which removing wt1 could strand.\n"
         "slot-01  held by a live session\n"
         "slot-03  2 commits not in feature\n"
-        "Land or discard their work first: `task agent:land` from inside the slot, or"
-        " `task agent:discard SLOT=slot-NN` from the main checkout.\n"
+        "Land or discard their work first: `task pool:land` from inside the slot, or"
+        " `task pool:discard SLOT=slot-NN` from the main checkout.\n"
     )
-    assert log.read_text() == f"{wt1.resolve()} run -- task agent:in-use BRANCH=feature\n"
+    assert log.read_text() == f"{wt1.resolve()} run -- task pool:in-use BRANCH=feature\n"
     assert wt1.is_dir()
 
 
-def test_a_worktree_is_not_removed_when_it_cannot_tell_which_agent_slots_work_for_it(
+def test_a_worktree_is_not_removed_when_it_cannot_tell_which_pool_slots_work_for_it(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    in_agent_pool(main, ".config/agent-worktrees.toml")
+    in_pool(main, ".config/pool-worktrees.toml")
     wt1 = on_a_branch(main)
     _ = fake_devbox(tmp_path, monkeypatch, "echo 'task: No tasks with name \"in-use\"' >&2; exit 1")
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
     assert result.stderr == (
         "⚠️ Can't tell whether pool slots are working for feature, so wt1 wasn't removed.\n"
-        "devbox run -- task agent:in-use BRANCH=feature failed:\n"
+        "devbox run -- task pool:in-use BRANCH=feature failed:\n"
         'task: No tasks with name "in-use"\n'
     )
     assert wt1.is_dir()
 
 
-def test_a_worktree_no_agent_slot_works_for_goes_on_to_confirmation(
+def test_a_worktree_no_pool_slot_works_for_goes_on_to_confirmation(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    in_agent_pool(main, ".config/agent-worktrees.toml")
+    in_pool(main, ".config/pool-worktrees.toml")
     wt1 = on_a_branch(main)
     log = fake_devbox(tmp_path, monkeypatch, "exit 0")
     result = launch("rm", "wt1", cwd=main)
     assert result.stderr.startswith("⚠️ No terminal to confirm at.")
-    assert log.read_text() == f"{wt1.resolve()} run -- task agent:in-use BRANCH=feature\n"
+    assert log.read_text() == f"{wt1.resolve()} run -- task pool:in-use BRANCH=feature\n"
 
 
-def test_a_detached_worktree_skips_the_agent_slot_check(
+def test_a_detached_worktree_skips_the_pool_slot_check(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
-    in_agent_pool(main, ".config/agent-worktrees.toml")
+    in_pool(main, ".config/pool-worktrees.toml")
     wt1 = on_a_branch(main)
     _ = git(wt1, "switch", "--quiet", "--detach")
     log = fake_devbox(tmp_path, monkeypatch, "exit 1")
@@ -334,7 +334,7 @@ def test_a_detached_worktree_skips_the_agent_slot_check(
     assert not log.exists()
 
 
-def test_a_repository_outside_the_agent_pool_skips_the_agent_slot_check(
+def test_a_repository_outside_the_pool_skips_the_pool_slot_check(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     _ = on_a_branch(main)

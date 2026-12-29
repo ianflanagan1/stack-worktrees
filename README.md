@@ -34,7 +34,7 @@ The main checkout is `main`; other stack worktrees take `wt1` to `wt9`. They're 
 | `stack-worktrees` or `stack-worktrees list` | Lists the stack worktrees, with each one's URL, directory and what it has checked out, marking a worktree switched away from the branch it was made for |
 | `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main checkout as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Copies the main checkout's `.env`, so it has the same secrets, sets the worktree's variables in it, and runs the project's `up` command |
 | `stack-worktrees refresh` | Runs the project's `refresh` command in this checkout, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
-| `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the agent worktree pool, one on a branch that pool slots are still working for (by `task agent:in-use`), and asks you to type the slot's name |
+| `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool slots are still working for (by `task pool:in-use`), and asks you to type the slot's name |
 | `stack-worktrees configure` | Sets this checkout's `.env` for its name: `main` in the main checkout, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main checkout. Refuses a checkout laid out any other way |
 
 ## One branch, one worktree
@@ -42,7 +42,7 @@ The main checkout is `main`; other stack worktrees take `wt1` to `wt9`. They're 
 A worktree is made for one branch and stays on it until it's removed:
 
 1. `stack-worktrees new <branch>` opens it.
-2. Work reaches the branch: your own commits, or those agents land on it from the [agent worktree pool](https://github.com/ianflanagan1/agent-worktrees).
+2. Work reaches the branch: your own commits, or those agents land on it from the [worktree pool](https://github.com/ianflanagan1/pool-worktrees).
 3. `stack-worktrees refresh` brings the running stack up to date, and you test in the app. Repeat from 2.
 4. Merge the branch, or open a pull request for it. stack-worktrees does neither.
 5. `stack-worktrees rm <name>` closes it. The branch stays, so `stack-worktrees new <branch>` can open it again, with a new database.
@@ -111,7 +111,7 @@ The tools, tasks and their settings come from python-preset-ianf-strict-2, which
 
 Before each commit the hook runs `task pre-commit`: it applies ruff's fixes and formatting, then runs ruff, basedpyright, vulture, `uv audit` and the unit tests, and adds the fixers' changes to the commit. Stage everything first (`git add -A`): the hook refuses a commit that leaves changes unstaged or files untracked. `devbox run -- task check` is CI's version: it changes nothing, fails where a fixer would change a file, and runs the integration tests too. `devbox run -- task --list` lists the rest.
 
-To run parallel Claude Code sessions, each in its own worktree, start each with `task agent:start` from the repository root. That needs the agent-worktrees repository checked out at `~/projects/go/agent-worktrees`; the other tasks work without it. A slot copies the main checkout's `config.toml`. `task setup` links the commands only in the main checkout, never in an agent slot.
+To run parallel Claude Code sessions, each in its own worktree, start each with `task pool:start` from the repository root. That needs the pool-worktrees repository checked out at `~/projects/go/pool-worktrees`; the other tasks work without it. A slot copies the main checkout's `config.toml`. `task setup` links the commands only in the main checkout, never in a pool slot.
 
 ## License
 

@@ -23,8 +23,8 @@ or when it can't tell whether any are, as removing it could strand their work. I
 its name first.
 """
 
-# A repository is in the agent worktree pool when its main checkout has one of these files.
-_AGENT_POOL_SETTINGS = (".config/agent-worktrees.toml", "agent-worktrees.toml")
+# A repository is in the worktree pool when its main checkout has one of these files.
+_POOL_SETTINGS = (".config/pool-worktrees.toml", "pool-worktrees.toml")
 
 
 @final
@@ -70,8 +70,8 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
             f"{name} has commits on no branch, which removing it would lose.",
             *unreachable.splitlines(),
         )
-    in_agent_pool = any((ctx.main / settings).is_file() for settings in _AGENT_POOL_SETTINGS)
-    if worktree.branch is not None and in_agent_pool:
+    in_pool = any((ctx.main / settings).is_file() for settings in _POOL_SETTINGS)
+    if worktree.branch is not None and in_pool:
         _refuse_while_pool_slots_work_for(worktree.branch, worktree.path, name)
     if ask(f"This stops {name}'s stack and deletes its data. Type {name} to remove it: ") != name:
         raise Precondition("Not confirmed, so nothing was removed.")
@@ -103,7 +103,7 @@ def _kept(ctx: Context, branch: str) -> str:
 def _refuse_while_pool_slots_work_for(branch: str, directory: Path, name: str) -> None:
     """Raises Precondition while an pool name is working for the branch, by the pool's own
     account, or when the pool can't say. Every repository in the pool has devbox."""
-    command = ("devbox", "run", "--", "task", "agent:in-use", f"BRANCH={branch}")
+    command = ("devbox", "run", "--", "task", "pool:in-use", f"BRANCH={branch}")
     result = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise Precondition(
@@ -115,6 +115,6 @@ def _refuse_while_pool_slots_work_for(branch: str, directory: Path, name: str) -
         raise Precondition(
             f"Pool slots are still working for {branch}, which removing {name} could strand.",
             *working,
-            "Land or discard their work first: `task agent:land` from inside the slot, or"
-            + " `task agent:discard SLOT=slot-NN` from the main checkout.",
+            "Land or discard their work first: `task pool:land` from inside the slot, or"
+            + " `task pool:discard SLOT=slot-NN` from the main checkout.",
         )
