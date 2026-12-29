@@ -39,7 +39,7 @@ def refresh(ctx: Context) -> Done:
     if not ctx.project.refresh:
         raise Precondition(
             "The project sets no refresh command.",
-            "Set refresh in .config/ianf-stack-worktrees.toml.",
+            "Set refresh in .config/stack-worktrees.toml.",
         )
     context.run_in(ctx.here, ctx.project.refresh)
     return Done(

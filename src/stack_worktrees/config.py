@@ -1,4 +1,4 @@
-"""The two configs: a project's, in its .config/ianf-stack-worktrees.toml, and this machine's, in
+"""The two configs: a project's, in its .config/stack-worktrees.toml, and this machine's, in
 the tool's config.toml. Each is read from a parsed TOML table into a value, or an Invalid saying
 what's wrong."""
 
@@ -12,7 +12,7 @@ from typing import final
 
 import msgspec
 
-FILE = ".config/ianf-stack-worktrees.toml"
+FILE = ".config/stack-worktrees.toml"
 PLACEHOLDERS = ("worktree", "host", "dir")
 LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 _MOST_WORKTREES = 99
@@ -31,7 +31,7 @@ class Invalid:
 
 
 class Version(IntEnum):
-    """The versions of ianf-stack-worktrees.toml's format stack-worktrees reads."""
+    """The versions of stack-worktrees.toml's format stack-worktrees reads."""
 
     V1 = 1
 

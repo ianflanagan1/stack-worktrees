@@ -132,7 +132,7 @@ def _start(ctx: Context, remote: str | None, *, fetched: bool) -> tuple[str, str
     if base is None:
         raise Precondition(
             "Can't tell which branch to start the worktree from.",
-            "Set base-branch in .config/ianf-stack-worktrees.toml, or the repository's default"
+            "Set base-branch in .config/stack-worktrees.toml, or the repository's default"
             + " branch with: git config default-branch.name <branch>",
         )
     standing = branches.standing(ctx.main, base, remote, fetched=fetched)

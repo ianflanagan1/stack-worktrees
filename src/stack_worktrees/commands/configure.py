@@ -11,7 +11,7 @@ from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
 Sets the variables in this checkout's .env file for its name: its URL, its compose project and
-whatever else the project's .config/ianf-stack-worktrees.toml lists. Every other line is kept.
+whatever else the project's .config/stack-worktrees.toml lists. Every other line is kept.
 Run it once in the main checkout; `stack-worktrees new` runs it for each new worktree.
 
 The name is the checkout's own: the main checkout is main, and a sibling named <main>-wt<n> is

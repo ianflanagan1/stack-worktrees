@@ -73,10 +73,10 @@ Where `main` is what's in production and features branch from `develop`, set `ba
 
 ## Configuring a project
 
-A project declares its stack worktrees in `.config/ianf-stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. stack-worktrees reads the copy committed on the default branch, which every new worktree starts from, so every checkout goes by the same names. An edit takes effect once it's committed there; until then, stack-worktrees says on stderr that your checkout's copy isn't used:
+A project declares its stack worktrees in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. stack-worktrees reads the copy committed on the default branch, which every new worktree starts from, so every checkout goes by the same names. An edit takes effect once it's committed there; until then, stack-worktrees says on stderr that your checkout's copy isn't used:
 
 ```toml
-#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/ianf-stack-worktrees.v1.json
+#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v1.json
 version = 1                       # the version of this file's format: see schema/
 name = "myapp"                    # the DNS label: <worktree>.myapp.<domain>
 max-worktrees = 9                 # stack worktrees besides the main checkout (default 9)

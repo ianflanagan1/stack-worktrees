@@ -7,7 +7,7 @@ import msgspec
 from stack_worktrees.config import Invalid, Machine, Project, machine, project
 
 ROOT = Path(__file__).parent.parent
-SCHEMA = ROOT / "schema" / "ianf-stack-worktrees.v1.json"
+SCHEMA = ROOT / "schema" / "stack-worktrees.v1.json"
 PROJECT = {
     "name": "myapp",
     "env-file": "app/.env",

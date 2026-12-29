@@ -34,7 +34,7 @@ def main(tmp_path: Path) -> Path:
     repo = tmp_path / "my-app"
     (repo / "app").mkdir(parents=True)
     (repo / ".config").mkdir()
-    _ = (repo / ".config" / "ianf-stack-worktrees.toml").write_text(SETTINGS)
+    _ = (repo / ".config" / "stack-worktrees.toml").write_text(SETTINGS)
     _ = (repo / ".gitignore").write_text("app/.env\nup.txt\n")
     _ = (repo / "app" / ".env").write_text("SECRET=abc\nAPP_URL=http://localhost:8080\n")
     _ = git(repo, "init", "--quiet", "--initial-branch", "main")
@@ -111,16 +111,16 @@ def test_help_lists_the_commands(main: Path):
 
 
 def test_a_project_without_its_settings_file_on_the_default_branch_is_named(main: Path):
-    _ = git(main, "rm", "--quiet", ".config/ianf-stack-worktrees.toml")
+    _ = git(main, "rm", "--quiet", ".config/stack-worktrees.toml")
     _ = git(main, "commit", "--quiet", "--message", "Drop the settings")
     result = launch("configure", cwd=main)
     assert result.returncode == 1
-    assert result.stderr.startswith("⚠️ No .config/ianf-stack-worktrees.toml on main.\n")
+    assert result.stderr.startswith("⚠️ No .config/stack-worktrees.toml on main.\n")
 
 
 def test_settings_are_read_as_committed_on_the_default_branch(main: Path):
     _ = git(main, "switch", "--quiet", "--create", "spike")
-    settings = main / ".config" / "ianf-stack-worktrees.toml"
+    settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(SETTINGS.replace("myapp", "spike"))
     _ = git(main, "commit", "--quiet", "--all", "--message", "Rename on a branch")
     result = launch("configure", cwd=main)
@@ -129,12 +129,12 @@ def test_settings_are_read_as_committed_on_the_default_branch(main: Path):
 
 
 def test_edits_to_a_checkouts_own_copy_are_said_to_be_unused(main: Path):
-    settings = main / ".config" / "ianf-stack-worktrees.toml"
+    settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(SETTINGS.replace("myapp", "edited"))
     result = launch("configure", cwd=main)
     assert result.returncode == 0, result.stderr
     assert result.stderr.startswith(
-        f"Your edits to {settings.resolve()} aren't used: .config/ianf-stack-worktrees.toml on main"
+        f"Your edits to {settings.resolve()} aren't used: .config/stack-worktrees.toml on main"
         + " is.\n"
     )
     assert "APP_URL=https://main.myapp.dev.example.com" in (main / "app" / ".env").read_text()
@@ -444,7 +444,7 @@ def test_new_checks_out_an_existing_branch(main: Path):
 
 
 def test_new_starts_from_the_base_the_project_sets(main: Path):
-    settings = main / ".config" / "ianf-stack-worktrees.toml"
+    settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(
         SETTINGS.replace("max-worktrees = 2", 'max-worktrees = 2\nbase-branch = "develop"')
     )
@@ -551,7 +551,7 @@ def test_refresh_runs_the_projects_command_in_the_checkout_it_is_run_in(main: Pa
 
 
 def test_refresh_needs_the_project_to_set_a_command(main: Path):
-    settings = main / ".config" / "ianf-stack-worktrees.toml"
+    settings = main / ".config" / "stack-worktrees.toml"
     kept = [line for line in SETTINGS.splitlines() if not line.startswith("refresh")]
     _ = settings.write_text("\n".join(kept))
     _ = git(main, "commit", "--quiet", "--all", "--message", "Drop refresh")
