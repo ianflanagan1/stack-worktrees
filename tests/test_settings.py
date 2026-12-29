@@ -16,6 +16,7 @@ PROJECT = Project(
         "SECURE": "true",
     },
     up=(),
+    refresh=(),
     down=(),
 )
 

@@ -12,6 +12,7 @@ PROJECT = {
     "name": "myapp",
     "env-file": "app/.env",
     "up": ["task", "setup"],
+    "refresh": ["task", "refresh"],
     "down": ["task", "down:delete"],
     "env": {"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
 }
@@ -25,11 +26,12 @@ def test_a_project_is_read_from_its_settings():
         env_file=Path("app/.env"),
         env={"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
         up=("task", "setup"),
+        refresh=("task", "refresh"),
         down=("task", "down:delete"),
     )
 
 
-def test_a_project_may_leave_out_its_up_and_down_commands_and_set_its_slots_and_base():
+def test_a_project_may_leave_out_its_commands_and_set_its_slots_and_base():
     table: dict[str, object] = {
         "name": "myapp",
         "env-file": ".env",
@@ -39,7 +41,13 @@ def test_a_project_may_leave_out_its_up_and_down_commands_and_set_its_slots_and_
     }
     read = project(table)
     assert isinstance(read, Project)
-    assert (read.slots, read.base, read.up, read.down) == (3, "trunk", (), ())
+    assert (read.slots, read.base, read.up, read.refresh, read.down) == (
+        3,
+        "trunk",
+        (),
+        (),
+        (),
+    )
 
 
 def test_a_project_name_must_be_a_dns_label():

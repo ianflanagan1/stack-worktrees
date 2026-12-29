@@ -15,6 +15,7 @@ name = "myapp"
 slots = 2
 env-file = "app/.env"
 up = ["sh", "-c", "echo started > up.txt"]
+refresh = ["sh", "-c", "echo refreshed > up.txt"]
 down = ["sh", "-c", "echo stopped"]
 
 [env]
@@ -101,7 +102,7 @@ def launch(*args: str, cwd: Path) -> subprocess.CompletedProcess[str]:
 def test_help_lists_the_commands(main: Path):
     result = launch("--help", cwd=main)
     assert result.returncode == 0
-    for command in ("list", "new", "rm", "configure"):
+    for command in ("list", "new", "refresh", "rm", "configure"):
         assert f"  {command}" in result.stdout
 
 
@@ -531,3 +532,23 @@ def test_list_marks_a_worktree_switched_away_from_the_branch_it_was_made_for(mai
     _ = git(wt1, "switch", "--quiet", "--create", "other")
     line = launch("list", cwd=main).stdout.splitlines()[1]
     assert line.endswith("  other  ⚠️ made for feature")
+
+
+def test_refresh_runs_the_projects_command_in_the_checkout_it_is_run_in(main: Path):
+    wt1 = on_a_branch(main)
+    result = launch("refresh", cwd=wt1)
+    assert (result.returncode, result.stdout) == (
+        0,
+        "✅ Refreshed wt1.\nhttps://wt1.myapp.dev.example.com\n",
+    )
+    assert (wt1 / "up.txt").read_text() == "refreshed\n"
+
+
+def test_refresh_needs_the_project_to_set_a_command(main: Path):
+    settings = main / ".config" / "ianf-worktree-env.toml"
+    kept = [line for line in SETTINGS.splitlines() if not line.startswith("refresh")]
+    _ = settings.write_text("\n".join(kept))
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Drop refresh")
+    result = launch("refresh", cwd=main)
+    assert result.returncode == 1
+    assert result.stderr.startswith("⚠️ The project sets no refresh command.\n")

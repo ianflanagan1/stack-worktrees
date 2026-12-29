@@ -44,6 +44,7 @@ class Project:
     env_file: Path  # relative to the checkout
     env: dict[str, str]  # variables to set in env_file, with {slot}, {host} and {dir}
     up: tuple[str, ...]  # run in a new worktree, to start its stack
+    refresh: tuple[str, ...]  # run in a worktree, to bring its stack up to date with its code
     down: tuple[str, ...]  # run before removing a worktree, to stop its stack and delete its data
 
 
@@ -90,11 +91,14 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
     up = _command("up", table.get("up"))
     if isinstance(up, Invalid):
         return up
+    refresh = _command("refresh", table.get("refresh"))
+    if isinstance(refresh, Invalid):
+        return refresh
     down = _command("down", table.get("down"))
     if isinstance(down, Invalid):
         return down
 
-    return Project(name, slots, base, Path(env_file), env, up, down)
+    return Project(name, slots, base, Path(env_file), env, up, refresh, down)
 
 
 def _command(key: str, setting: object) -> tuple[str, ...] | Invalid:

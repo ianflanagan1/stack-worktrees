@@ -34,6 +34,7 @@
       "minLength": 1
     },
     "up": { "$ref": "#/$defs/command", "description": "Run in a new worktree, to start its stack." },
+    "refresh": { "$ref": "#/$defs/command", "description": "Run by worktree-env refresh, to bring a checkout's running stack up to date with its code, keeping its data." },
     "down": { "$ref": "#/$defs/command", "description": "Run before removing a worktree, to stop its stack and delete its data." },
     "env": {
       "description": "Variables set in env-file. {slot}, {host} and {dir} are filled in.",

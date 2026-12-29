@@ -5,7 +5,7 @@ import sys
 
 from cli_kit import cli
 
-from worktree_env.commands import configure, new, rm
+from worktree_env.commands import configure, new, refresh, rm
 from worktree_env.commands import list as list_command
 
 
@@ -16,7 +16,7 @@ def main() -> int:
         "worktree-env",
         "Gives each git worktree of a project its own slot: an HTTPS hostname, a .env file and a"
         + " stack.",
-        [list_command, new, rm, configure],
+        [list_command, new, refresh, rm, configure],
         sys.argv[1:] or ["list"],
     )
 
