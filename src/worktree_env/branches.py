@@ -65,3 +65,18 @@ def standing(repo: Path, branch: str, remote: str | None, *, fetched: bool) -> S
     counts = proc.output("git", "-C", str(repo), "rev-list", "--left-right", "--count", sides)
     ahead, behind = counts.split()
     return compared(int(ahead), int(behind))
+
+
+def not_yet_on(repo: Path, branch: str, base: str) -> int | None:
+    """How many of branch's commits are on neither the local base branch nor the remote's, as last
+    fetched. None when there's no such base branch."""
+    remote = remote_of(repo)
+    refs = [local_ref(base), *([remote_ref(remote, base)] if remote else [])]
+    bases = [ref for ref in refs if exists(repo, ref)]
+    if not bases:
+        return None
+    return int(
+        proc.output(
+            "git", "-C", str(repo), "rev-list", "--count", local_ref(branch), "--not", *bases
+        )
+    )

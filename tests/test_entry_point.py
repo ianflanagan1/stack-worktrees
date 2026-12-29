@@ -6,6 +6,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from cli_kit.outcome import Done
+
+from worktree_env import context
+from worktree_env.commands import rm
 
 BIN = Path(sys.prefix) / "bin" / "worktree-env"
 
@@ -552,3 +556,41 @@ def test_refresh_needs_the_project_to_set_a_command(main: Path):
     result = launch("refresh", cwd=main)
     assert result.returncode == 1
     assert result.stderr.startswith("⚠️ The project sets no refresh command.\n")
+
+
+def type_wt1(_prompt: str) -> str:
+    return "wt1"
+
+
+@pytest.fixture
+def confirming(main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runs a command in this process from main, with wt1 typed at its confirmation, as the
+    command itself reads only a real terminal."""
+    monkeypatch.chdir(main)
+    monkeypatch.setattr(context, "CONFIG", tmp_path / "config.toml")
+    monkeypatch.setattr(rm, "ask", type_wt1)
+
+
+def removed() -> tuple[str, ...]:
+    """What rm says after removing wt1, its status line first."""
+    done = rm.rm(context.load(), "wt1")
+    assert isinstance(done, Done)
+    return (done.summary, *done.details)
+
+
+@pytest.mark.usefixtures("confirming")
+def test_removing_a_worktree_keeps_its_branch_and_counts_what_the_base_lacks(main: Path):
+    wt1 = on_a_branch(main)
+    commit(wt1, "One")
+    commit(wt1, "Two")
+    assert removed() == ("Freed wt1.", "Kept branch feature: 2 commits aren't on main yet.")
+    assert not wt1.exists()
+    assert last_subject(main, "feature") == "Two"
+
+
+@pytest.mark.usefixtures("confirming")
+def test_removing_a_worktree_says_when_its_branch_is_all_on_the_base(main: Path):
+    wt1 = on_a_branch(main)
+    commit(wt1, "One")
+    _ = git(main, "merge", "--quiet", "--ff-only", "feature")
+    assert removed() == ("Freed wt1.", "Kept branch feature: all its commits are on main.")

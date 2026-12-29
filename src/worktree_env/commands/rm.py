@@ -8,13 +8,15 @@ from typing import final
 from cli_kit import cli, proc
 from cli_kit.outcome import Done, NothingToDo, Precondition, changed
 from cli_kit.terminal import ask
+from git_default_branch import default_branch
 
-from worktree_env import context, slots
+from worktree_env import branches, context, slots
 from worktree_env.context import Context
 
 _DESCRIPTION = """\
 Removes the worktree in a slot, such as wt3, freeing the slot: runs the project's down command
-there, which stops its stack and deletes its data, then removes the worktree. It won't remove one
+there, which stops its stack and deletes its data, then removes the worktree. The branch is kept,
+and it says how many of its commits aren't on the base branch yet. It won't remove one
 with uncommitted changes or commits on no branch, which removing it would lose. In a repository
 in the agent worktree pool, it won't remove one on a branch that agent slots are still working for,
 or when it can't tell whether any are, as removing it could strand their work. It asks you to type
@@ -72,12 +74,28 @@ def rm(ctx: Context, slot: str) -> Done | NothingToDo:
     if ask(f"This stops {slot}'s stack and deletes its data. Type {slot} to remove it: ") != slot:
         raise Precondition("Not confirmed, so nothing was removed.")
 
+    kept = () if worktree.branch is None else (_kept(ctx, worktree.branch),)
     if ctx.project.down:
         context.run_in(worktree.path, ctx.project.down)
         changed(f"Ran {' '.join(ctx.project.down)}.")
     _ = proc.output("git", "worktree", "remove", path)
     changed(f"Removed {path}.")
-    return Done(f"Freed {slot}.")
+    return Done(f"Freed {slot}.", *kept)
+
+
+def _kept(ctx: Context, branch: str) -> str:
+    """Says the branch outlives its worktree, and how much of it is still to reach the base."""
+    base = ctx.project.base or default_branch(ctx.main, ask_remote=False)
+    count = None if base is None else branches.not_yet_on(ctx.main, branch, base)
+    match count:
+        case None:
+            return f"Kept branch {branch}."
+        case 0:
+            return f"Kept branch {branch}: all its commits are on {base}."
+        case 1:
+            return f"Kept branch {branch}: 1 commit isn't on {base} yet."
+        case _:
+            return f"Kept branch {branch}: {count} commits aren't on {base} yet."
 
 
 def _refuse_while_agent_slots_work_for(branch: str, directory: Path, slot: str) -> None:
