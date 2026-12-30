@@ -39,15 +39,16 @@ def list_worktrees(ctx: Context) -> NothingToDo:
         *(names.numbered(n) for n in range(1, ctx.project.max_worktrees + 1)),
     ]
     rows = [(name, ctx.url(name) or "", used[name]) for name in order if name in used]
+    name_width = max(len(name) for name, _, _ in rows)
     url_width = max(len(url) for _, url, _ in rows)
     for name, url, worktree in rows:
         column = f"{url:<{url_width}}  " if url_width else ""
-        print(f"{name:<5} {column}{worktree.path}  {_checked_out(worktree)}")
+        print(f"{name:<{name_width}}  {column}{worktree.path}  {_checked_out(worktree)}")
     others = [w for w in ctx.worktrees if ctx.name_of(w.path) is None]
     if others:
         print("\nOther worktrees:")
         for worktree in others:
-            print(f"      {worktree.path}  {_checked_out(worktree)}")
+            print(f"  {worktree.path}  {_checked_out(worktree)}")
     print()
     return NothingToDo(f"{len(used) - 1} of {ctx.project.max_worktrees} stack worktrees in use.")
 

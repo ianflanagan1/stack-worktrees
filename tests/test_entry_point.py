@@ -319,6 +319,13 @@ def test_list_shows_each_slot_in_use(main: Path):
     assert lines[-1] == "➖ 1 of 2 stack worktrees in use."
 
 
+def test_list_lines_up_its_columns(main: Path):
+    _ = launch("new", "feature", cwd=main)
+    main_row, stack_row = launch("list", cwd=main).stdout.splitlines()[:2]
+    assert main_row.index("https://") == stack_row.index("https://")
+    assert main_row.index(str(main.resolve())) == stack_row.index(str(main.resolve()))
+
+
 def test_new_stops_when_every_slot_is_in_use(main: Path):
     _ = launch("new", "one", cwd=main)
     _ = launch("new", "two", cwd=main)
