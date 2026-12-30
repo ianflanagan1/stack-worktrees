@@ -98,16 +98,18 @@ setup:stack-worktree:
 A project with more to say does so in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. Every setting is optional:
 
 ```toml
-#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v2.json
-version = 2                       # the version of this file's format: see schema/
+#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v3.json
+version = 3                       # the version of this file's format: see schema/
 name = "myapp"                    # the DNS label: <worktree>.myapp.<domain> (default: no hostnames)
 max-stack-worktrees = 9           # how many stack worktrees; the main worktree isn't one (default 9)
 base-branch = "main"              # the branch new branches start from (default: the repository's default branch)
 
-[worktree]
+[commands]                        # each a program and its arguments
 up = ["task", "setup:stack-worktree", "up:detach"]   # run in a new stack worktree (default: the setup:stack-worktree task)
 refresh = ["task", "up:detach"]   # run by stack-worktrees refresh, to update a running stack to the code beside it
 down = ["task", "down:delete"]    # run before removing one, to stop its stack and delete its data
+
+[worktree]
 env-file = "app/.env"             # the .env, gitignored, for stack-worktrees configure
 
 [worktree.env]                    # set in env-file; {worktree}, {host} and {dir} are filled in
@@ -118,6 +120,8 @@ APP_URL = "https://{host}"
 
 `{worktree}` is `main` or `stack-worktree-<n>`, `{host}` is `<worktree>.<name>.<domain>`, and `{dir}` is the worktree directory's name. Every other line of the `.env` file is kept as it is.
 
+The settings say what to run and when, and the project's own tasks say what that does, so keep shell logic out of them. A project that runs its tasks another way names that program instead.
+
 Give each one's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"` does, so stacks don't share containers or volumes, and publish no fixed host ports, so they don't collide.
 
 ### Which copy is read
@@ -125,7 +129,7 @@ Give each one's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"
 | Settings | Read from | Why |
 |---|---|---|
 | `name`, `max-stack-worktrees`, `base-branch` | the copy committed on the default branch | the main worktree and every stack worktree must go by the same names |
-| `[worktree]` | the main or stack worktree's own copy | they name tasks and variables of the code beside them, so a branch that renames one takes its setting along |
+| `[worktree]`, `[commands]` | the main or stack worktree's own copy | they name tasks and variables of the code beside them, so a branch that renames one takes its setting along |
 
 An edit to the first three takes effect once it's committed on the default branch; until then, stack-worktrees says on stderr that your copy isn't used for them. A branch from before a change to the file's format gets no stack worktree: bring it up to date with the base branch first.
 

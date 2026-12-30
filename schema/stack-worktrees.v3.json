@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v2.json",
-  "title": ".config/stack-worktrees.toml, version 2",
-  "description": "A project's stack worktrees, for stack-worktrees. The main worktree and each stack worktree go by their own copy's [worktree] table. The other settings are read only from the copy committed on the default branch, so an edit to them takes effect once it's committed there. See stack-worktrees's README.",
+  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v3.json",
+  "title": ".config/stack-worktrees.toml, version 3",
+  "description": "A project's stack worktrees, for stack-worktrees. The main worktree and each stack worktree go by their own copy's [worktree] and [commands] tables. The other settings are read only from the copy committed on the default branch, so an edit to them takes effect once it's committed there. See stack-worktrees's README.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,7 +11,7 @@
   "properties": {
     "version": {
       "description": "The version of this file's format.",
-      "const": 2
+      "const": 3
     },
     "name": {
       "description": "The DNS label under the domain: <worktree>.<name>.<domain>. Leave it out for a project with no hostnames.",
@@ -31,7 +31,7 @@
       "minLength": 1
     },
     "worktree": {
-      "description": "What goes with the code, so the main worktree and each stack worktree read their own copy.",
+      "description": "A main or stack worktree's .env file, for stack-worktrees configure. It goes with the code, so each worktree reads its own copy.",
       "type": "object",
       "additionalProperties": false,
       "dependentRequired": {
@@ -45,6 +45,21 @@
           "type": "string",
           "minLength": 1
         },
+        "env": {
+          "description": "Variables set in env-file. {worktree}, {host} and {dir} are filled in.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        }
+      }
+    },
+    "commands": {
+      "description": "What stack-worktrees runs in a main or stack worktree, each a program and its arguments. They go with the code, so each worktree reads its own copy.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
         "up": {
           "$ref": "#/$defs/command",
           "description": "Run in a new stack worktree, to set it up and start its stack. The task setup:stack-worktree if left out."
@@ -56,14 +71,6 @@
         "down": {
           "$ref": "#/$defs/command",
           "description": "Run before removing a stack worktree, to stop its stack and delete its data."
-        },
-        "env": {
-          "description": "Variables set in env-file. {worktree}, {host} and {dir} are filled in.",
-          "type": "object",
-          "additionalProperties": {
-            "type": "string"
-          },
-          "default": {}
         }
       }
     }

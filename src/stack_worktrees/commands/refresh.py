@@ -43,7 +43,7 @@ def refresh(ctx: Context) -> Done:
     if not command:
         raise Precondition(
             "The project sets no refresh command.",
-            "Set refresh under [worktree] in .config/stack-worktrees.toml.",
+            "Set refresh under [commands] in .config/stack-worktrees.toml.",
         )
     context.run_in(ctx, name, ctx.here, command)
     url = ctx.url(name)

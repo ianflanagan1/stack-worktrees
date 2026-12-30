@@ -14,15 +14,17 @@ from stack_worktrees.commands import rm
 BIN = Path(sys.prefix) / "bin" / "stack-worktrees"
 
 SETTINGS = """\
-version = 2
+version = 3
 name = "myapp"
 max-stack-worktrees = 2
 
-[worktree]
-env-file = "app/.env"
+[commands]
 up = ["sh", "-c", "echo started $STACK_WORKTREE_NAME $STACK_WORKTREE_HOST > up.txt"]
 refresh = ["sh", "-c", "echo refreshed > up.txt"]
 down = ["sh", "-c", "echo stopped"]
+
+[worktree]
+env-file = "app/.env"
 
 [worktree.env]
 COMPOSE_PROJECT_NAME = "{dir}"

@@ -2,8 +2,9 @@
 and this machine's, in the tool's config.toml. Each is read from a parsed TOML table into a value,
 or an Invalid saying what's wrong.
 
-The file's [worktree] table goes with the code, whose tasks and variables it names, so each main or
-stack worktree goes by its own copy. The rest is the project's, which they all must agree on."""
+The file's [worktree] and [commands] tables go with the code, whose variables and tasks they name,
+so each main or stack worktree goes by its own copy. The rest is the project's, which they all must
+agree on."""
 
 import re
 import string
@@ -20,8 +21,11 @@ PLACEHOLDERS = ("worktree", "host", "dir")
 LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 _MOST_STACK_WORKTREES = 99
 _WORKTREE = "worktree"
-_PROJECT_KEYS = {"name", "max-stack-worktrees", "base-branch", _WORKTREE}
-_WORKTREE_KEYS = {"env-file", "env", "up", "refresh", "down"}
+_COMMANDS = "commands"
+_PROJECT_KEYS = {"name", "max-stack-worktrees", "base-branch", _WORKTREE, _COMMANDS}
+_WORKTREE_KEYS = {"env-file", "env"}
+_COMMANDS_KEYS = {"up", "refresh", "down"}
+_TABLES = {_WORKTREE: _WORKTREE_KEYS, _COMMANDS: _COMMANDS_KEYS}
 
 
 @final
@@ -38,7 +42,7 @@ class Invalid:
 class Version(IntEnum):
     """The versions of stack-worktrees.toml's format stack-worktrees reads."""
 
-    V2 = 2
+    V3 = 3
 
 
 @final
@@ -77,7 +81,8 @@ class Machine:
 
 
 def project(table: Mapping[str, object]) -> Project | Invalid:
-    """A project from the settings in version 2 of its file, those of [worktree] aside."""
+    """A project from the settings in version 3 of its file, those of [worktree] and
+    [commands] aside."""
     if unknown := _unknown_key(table, _PROJECT_KEYS):
         return unknown
     name = table.get("name")
@@ -101,14 +106,14 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
 
 
 def commands(settings: Mapping[str, object]) -> Commands | Invalid:
-    """A worktree's commands from the settings in version 2 of its file, those outside [worktree]
-    aside."""
-    try:
-        table = msgspec.convert(settings.get(_WORKTREE, {}), type=dict[str, object])
-    except msgspec.ValidationError:
-        return Invalid("worktree must be a table.")
-    if unknown_key := _unknown_key(table, _WORKTREE_KEYS):
-        return unknown_key
+    """A worktree's commands from the settings in version 3 of its file, those outside [worktree]
+    and [commands] aside."""
+    table = _table(settings, _WORKTREE)
+    if isinstance(table, Invalid):
+        return table
+    commands_table = _table(settings, _COMMANDS)
+    if isinstance(commands_table, Invalid):
+        return commands_table
     env_file = table.get("env-file")
     if env_file is not None and (not isinstance(env_file, str) or not env_file):
         return Invalid("env-file must name the worktree's .env file.")
@@ -130,25 +135,35 @@ def commands(settings: Mapping[str, object]) -> Commands | Invalid:
                 "Use {worktree}, {host} or {dir}.",
             )
 
-    up = _command("up", table.get("up"))
+    up = _command("up", commands_table.get("up"))
     if isinstance(up, Invalid):
         return up
-    refresh = _command("refresh", table.get("refresh"))
+    refresh = _command("refresh", commands_table.get("refresh"))
     if isinstance(refresh, Invalid):
         return refresh
-    down = _command("down", table.get("down"))
+    down = _command("down", commands_table.get("down"))
     if isinstance(down, Invalid):
         return down
 
     return Commands(None if env_file is None else Path(env_file), env, up, refresh, down)
 
 
+def _table(settings: Mapping[str, object], name: str) -> Mapping[str, object] | Invalid:
+    """The table called name, empty when it's left out."""
+    try:
+        table = msgspec.convert(settings.get(name, {}), type=dict[str, object])
+    except msgspec.ValidationError:
+        return Invalid(f"{name} must be a table.")
+    return _unknown_key(table, _TABLES[name]) or table
+
+
 def _unknown_key(table: Mapping[str, object], keys: set[str]) -> Invalid | None:
     unknown = sorted(set(table) - keys)
     if not unknown:
         return None
-    if unknown[0] in _WORKTREE_KEYS:
-        return Invalid(f"{unknown[0]} belongs in the [{_WORKTREE}] table.")
+    for name, own_keys in _TABLES.items():
+        if unknown[0] in own_keys:
+            return Invalid(f"{unknown[0]} belongs in the [{name}] table.")
     return Invalid(f"There's no setting {unknown[0]}.", f"Use {', '.join(sorted(keys))}.")
 
 

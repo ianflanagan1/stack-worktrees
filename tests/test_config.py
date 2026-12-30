@@ -15,14 +15,16 @@ from stack_worktrees.config import (
 )
 
 ROOT = Path(__file__).parent.parent
-SCHEMA = ROOT / "schema" / "stack-worktrees.v2.json"
+SCHEMA = ROOT / "schema" / "stack-worktrees.v3.json"
 PROJECT = {"name": "myapp"}
 WORKTREE = {
     "env-file": "app/.env",
+    "env": {"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
+}
+COMMANDS = {
     "up": ["task", "setup"],
     "refresh": ["task", "refresh"],
     "down": ["task", "down:delete"],
-    "env": {"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
 }
 
 
@@ -30,8 +32,8 @@ def test_a_project_is_read_from_its_settings():
     assert project(PROJECT) == Project(name="myapp", max_stack_worktrees=9, base_branch=None)
 
 
-def test_a_worktrees_commands_are_read_from_its_own_table():
-    assert commands(PROJECT | {"worktree": WORKTREE}) == Commands(
+def test_a_worktrees_variables_and_commands_are_read_from_their_tables():
+    assert commands(PROJECT | {"worktree": WORKTREE, "commands": COMMANDS}) == Commands(
         env_file=Path("app/.env"),
         env={"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
         up=("task", "setup"),
@@ -68,6 +70,7 @@ def test_variables_need_a_file_to_be_set_in():
 
 def test_a_worktrees_settings_must_be_a_table():
     assert commands({"worktree": "app"}) == Invalid("worktree must be a table.")
+    assert commands({"commands": ["task"]}) == Invalid("commands must be a table.")
 
 
 def test_max_stack_worktrees_must_be_between_1_and_99():
@@ -86,7 +89,7 @@ def test_an_env_value_may_only_use_known_placeholders():
 
 def test_commands_must_be_lists_of_strings():
     for up in ("task setup", [1], []):
-        read = commands({"worktree": WORKTREE | {"up": up}})
+        read = commands({"commands": COMMANDS | {"up": up}})
         assert isinstance(read, Invalid), up
 
 
@@ -131,5 +134,11 @@ def test_a_setting_that_does_not_exist_is_named():
 
 def test_a_worktrees_setting_outside_its_table_is_said_to_belong_there():
     assert project(PROJECT | {"up": ["task", "setup"]}) == Invalid(
-        "up belongs in the [worktree] table."
+        "up belongs in the [commands] table."
+    )
+    assert commands({"worktree": WORKTREE | {"up": ["task", "setup"]}}) == Invalid(
+        "up belongs in the [commands] table."
+    )
+    assert project(PROJECT | {"env-file": ".env"}) == Invalid(
+        "env-file belongs in the [worktree] table."
     )
