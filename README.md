@@ -72,7 +72,7 @@ Where `main` is what's in production and features branch from `develop`, set `ba
 
 ## Setting a stack worktree up
 
-What a new stack worktree needs is the project's choice, made in its own task. `new` runs `task setup:stack-worktree` in it, through devbox where the project has a `devbox.json`, or the `up` command its settings give. A project with that task and no hostnames or containers needs no settings file.
+What a new stack worktree needs is the project's choice, made in its own task, which the `up` command in its settings runs. `new` needs that command, so a project with no hostnames or containers has a settings file too, with only `version` and `up`.
 
 These variables are set for `up`, `refresh` and `down`:
 
@@ -105,7 +105,7 @@ max-stack-worktrees = 9           # how many stack worktrees; the main worktree 
 base-branch = "main"              # the branch new branches start from (default: the repository's default branch)
 
 [commands]                        # each a program and its arguments
-up = ["task", "setup:stack-worktree", "up:detach"]   # run in a new stack worktree (default: the setup:stack-worktree task)
+up = ["task", "setup:stack-worktree", "up:detach"]   # run in a new stack worktree (needed by stack-worktrees new)
 refresh = ["task", "up:detach"]   # run by stack-worktrees refresh, to update a running stack to the code beside it
 down = ["task", "down:delete"]    # run before removing one, to stop its stack and delete its data
 

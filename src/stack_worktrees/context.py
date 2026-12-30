@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import assert_never, final
 
@@ -22,9 +22,6 @@ from stack_worktrees.worktrees import Worktree, parse
 # The tool's root: .venv's parent, as `uv sync` builds it there. Gitignored, as each machine has
 # its own. STACK_WORKTREES_CONFIG names another file.
 CONFIG = Path(os.environ.get("STACK_WORKTREES_CONFIG") or Path(sys.prefix).parent / "config.toml")
-
-
-SETUP_TASK = "setup:stack-worktree"
 
 
 @final
@@ -95,8 +92,7 @@ def _project(here: Path) -> Project:
 
 def commands(worktree: Path) -> Commands | Invalid:
     """What the worktree's own copy of the settings says to run in it, which goes with the tasks and
-    variables of the code beside it. Without an up command, new runs the project's
-    setup:stack-worktree task."""
+    variables of the code beside it."""
     settings = repo_settings.read_directory(worktree, config.FILE, Version)
     match settings:
         case Settings():
@@ -109,10 +105,7 @@ def commands(worktree: Path) -> Commands | Invalid:
             assert_never(settings)
     if isinstance(read, Invalid):
         return Invalid(read.message, *read.details, f"In {settings.where}.")
-    if read.up:
-        return read
-    in_devbox = ("devbox", "run", "--") if (worktree / "devbox.json").is_file() else ()
-    return replace(read, up=(*in_devbox, "task", SETUP_TASK))
+    return read
 
 
 def commands_here(worktree: Path) -> Commands:

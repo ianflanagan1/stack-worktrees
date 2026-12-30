@@ -11,7 +11,7 @@ from cli_kit.outcome import Done, Failure, Precondition, changed, starting
 from git_default_branch import default_branch
 
 from stack_worktrees import branches, context, made_for, names
-from stack_worktrees.config import Invalid
+from stack_worktrees.config import Commands, Invalid
 from stack_worktrees.context import Context
 from stack_worktrees.standing import Standing
 
@@ -25,8 +25,7 @@ branch, or the repository's default branch when it sets none: from the local cop
 when the local one is behind it. The base branch itself is never moved.
 
 Then it runs the up command there, which sets the stack worktree up and starts its stack. That's
-the one in the branch's own .config/stack-worktrees.toml, or `task setup:stack-worktree` when it
-sets none.
+the one in the branch's own .config/stack-worktrees.toml, which must set one.
 
 Keep a stack worktree on its branch. For another branch, make another stack worktree.
 """
@@ -74,7 +73,7 @@ def new(ctx: Context, branch: str) -> Done:
             raise Precondition(f"{branch} is already checked out in {worktree.path}.")
 
     how = _add_worktree(ctx, path, branch)
-    commands = context.commands(path)
+    commands = _with_up(context.commands(path))
     if isinstance(commands, Invalid):
         _ = proc.output("git", "-C", str(ctx.main), "worktree", "remove", str(path))
         raise Failure(
@@ -89,6 +88,16 @@ def new(ctx: Context, branch: str) -> Done:
 
     url = ctx.url(name)
     return Done(f"Created {name}.", how, *(() if url is None else (url,)), str(path))
+
+
+def _with_up(commands: Commands | Invalid) -> Commands | Invalid:
+    """The commands, or an Invalid when they don't say how to set a new stack worktree up."""
+    if isinstance(commands, Invalid) or commands.up:
+        return commands
+    return Invalid(
+        "They set no up command, which sets a new stack worktree up.",
+        "Set up under [commands] in .config/stack-worktrees.toml.",
+    )
 
 
 def _add_worktree(ctx: Context, path: Path, branch: str) -> str:

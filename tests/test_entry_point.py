@@ -119,23 +119,20 @@ def without_settings(main: Path) -> None:
     _ = git(main, "commit", "--quiet", "--message", "Drop the settings")
 
 
-TASKFILE = """\
-version: "3"
-tasks:
-  setup:stack-worktree:
-    cmds:
-      - echo set up > up.txt
-"""
-
-
-def test_a_project_without_a_settings_file_gets_worktrees_its_own_task_sets_up(
-    main: Path, tmp_path: Path
-):
+def test_a_branch_without_an_up_command_gets_no_worktree(main: Path):
     without_settings(main)
+    result = launch("new", "feature", cwd=main)
+    assert result.returncode == 1
+    assert "They set no up command" in result.stderr
+    assert not (main.parent / "my-app-stack-worktree-1").exists()
+
+
+def test_a_project_without_hostnames_needs_only_an_up_command(main: Path, tmp_path: Path):
     (tmp_path / "config.toml").unlink()
-    _ = (main / "Taskfile.yml").write_text(TASKFILE)
-    _ = git(main, "add", "Taskfile.yml")
-    commit(main, "Add the setup task")
+    settings = main / ".config" / "stack-worktrees.toml"
+    _ = settings.write_text('version = 3\n[commands]\nup = ["sh", "-c", "echo set up > up.txt"]\n')
+    _ = git(main, "add", ".config")
+    commit(main, "Drop the hostnames")
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 0, result.stderr
     worktree = main.parent / "my-app-stack-worktree-1"
@@ -150,19 +147,6 @@ def test_a_project_without_a_settings_file_gets_worktrees_its_own_task_sets_up(
         "main",
         str(main.resolve()),
     ]
-
-
-def test_a_project_with_a_devbox_sets_a_worktree_up_through_it(
-    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-):
-    without_settings(main)
-    _ = (main / "devbox.json").write_text("{}\n")
-    _ = git(main, "add", "devbox.json")
-    commit(main, "Add devbox")
-    log = fake_devbox(tmp_path, monkeypatch, "exit 0")
-    assert launch("new", "feature", cwd=main).returncode == 0
-    worktree = main.parent / "my-app-stack-worktree-1"
-    assert log.read_text() == f"{worktree.resolve()} run -- task setup:stack-worktree\n"
 
 
 def test_configure_needs_the_project_to_name_an_env_file(main: Path):

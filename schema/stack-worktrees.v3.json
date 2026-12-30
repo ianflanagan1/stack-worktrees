@@ -62,7 +62,7 @@
       "properties": {
         "up": {
           "$ref": "#/$defs/command",
-          "description": "Run in a new stack worktree, to set it up and start its stack. The task setup:stack-worktree if left out."
+          "description": "Run in a new stack worktree, to set it up and start its stack. stack-worktrees new needs it."
         },
         "refresh": {
           "$ref": "#/$defs/command",
