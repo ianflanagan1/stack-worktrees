@@ -4,16 +4,16 @@
 
 ```
 $ stack-worktrees new login-form
-Created /home/me/projects/my-app-wt1. Created the new branch login-form from main.
+Created /home/me/projects/my-app-stack-worktree-1. Created the new branch login-form from main.
 ...
-✅ Created wt1.
+✅ Created stack-worktree-1.
 Created the new branch login-form from main.
-https://wt1.myapp.dev.example.com
-/home/me/projects/my-app-wt1
+https://stack-worktree-1.myapp.dev.example.com
+/home/me/projects/my-app-stack-worktree-1
 
 $ stack-worktrees
-main  https://main.myapp.dev.example.com  /home/me/projects/my-app      main
-wt1   https://wt1.myapp.dev.example.com   /home/me/projects/my-app-wt1  login-form
+main              https://main.myapp.dev.example.com              /home/me/projects/my-app                   main
+stack-worktree-1  https://stack-worktree-1.myapp.dev.example.com  /home/me/projects/my-app-stack-worktree-1  login-form
 
 ➖ 1 of 9 stack worktrees in use.
 ```
@@ -22,7 +22,7 @@ Runs on macOS and Linux. Built on [cli-kit](https://github.com/ianflanagan1/cli-
 
 ## Why a fixed set of names
 
-The main worktree is `main`; other stack worktrees take `wt1` to `wt9`. They're numbered rather than named after the work, because services that redirect back to your app, such as Google's and Discord's OAuth, accept only exact URLs registered in advance. A fixed set can be registered once, and every worktree's login then works just as production's does.
+The main worktree is `main`; other stack worktrees take `stack-worktree-1` to `stack-worktree-9`. They're numbered rather than named after the work, because services that redirect back to your app, such as Google's and Discord's OAuth, accept only exact URLs registered in advance. A fixed set can be registered once, and every worktree's login then works just as production's does.
 
 ## Commands
 
@@ -31,10 +31,10 @@ The main worktree is `main`; other stack worktrees take `wt1` to `wt9`. They're 
 | Command | Does |
 |---|---|
 | `stack-worktrees` or `stack-worktrees list` | Lists the stack worktrees, with each one's URL, directory and what it has checked out, marking a worktree switched away from the branch it was made for |
-| `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Then runs the project's `up` command there, which sets it up (see [Setting a worktree up](#setting-a-worktree-up)) |
+| `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-stack-worktree-<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Then runs the project's `up` command there, which sets it up (see [Setting a worktree up](#setting-a-worktree-up)) |
 | `stack-worktrees refresh` | Runs the project's `refresh` command in this worktree, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
 | `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type the worktree's name |
-| `stack-worktrees configure` | Sets this worktree's `.env` for its name: `main` in the main worktree, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main worktree; a new worktree's setup task runs it. Needs the project to set `env-file`. Refuses a worktree laid out any other way |
+| `stack-worktrees configure` | Sets this worktree's `.env` for its name: `main` in the main worktree, `stack-worktree-<n>` in a sibling named `<main>-stack-worktree-<n>`. Run it once in the main worktree; a new worktree's setup task runs it. Needs the project to set `env-file`. Refuses a worktree laid out any other way |
 
 ## One branch, one worktree
 
@@ -78,7 +78,7 @@ These variables are set for `up`, `refresh` and `down`:
 
 | Variable | Holds |
 |---|---|
-| `STACK_WORKTREE_NAME` | The worktree's name, such as `wt1` |
+| `STACK_WORKTREE_NAME` | The worktree's name, such as `stack-worktree-1` |
 | `STACK_WORKTREE_PATH` | Its directory |
 | `STACK_WORKTREE_HOST` | Its hostname, empty when the project sets no `name` |
 | `STACK_MAIN_WORKTREE` | The main worktree's directory, to copy gitignored files from |
@@ -116,7 +116,7 @@ COMPOSE_FILE = "compose.yaml:compose.local-https-proxy.yaml"
 APP_URL = "https://{host}"
 ```
 
-`{worktree}` is `main` or `wt<n>`, `{host}` is `<worktree>.<name>.<domain>`, and `{dir}` is the worktree directory's name. Every other line of the `.env` file is kept as it is.
+`{worktree}` is `main` or `stack-worktree-<n>`, `{host}` is `<worktree>.<name>.<domain>`, and `{dir}` is the worktree directory's name. Every other line of the `.env` file is kept as it is.
 
 Give each one's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"` does, so stacks don't share containers or volumes, and publish no fixed host ports, so they don't collide.
 

@@ -16,8 +16,8 @@ whatever else its .config/stack-worktrees.toml lists. Every other line is kept.
 Run it once in the main worktree. For a new worktree, the project's setup:stack-worktree task runs
 it, once it has made the file.
 
-The name is the worktree's own: the main worktree is main, and a sibling named <main>-wt<n> is
-wt<n>. It refuses a worktree laid out any other way.
+The name is the worktree's own: the main worktree is main, and a sibling named
+<main>-stack-worktree-<n> is stack-worktree-<n>. It refuses a worktree laid out any other way.
 """
 
 
@@ -41,8 +41,9 @@ def configure(ctx: Context) -> Done | NothingToDo:
     if name is None:
         raise Precondition(
             f"{ctx.here} isn't a stack worktree.",
-            f"Stack worktrees are the main worktree and its siblings {ctx.main.name}-wt1 to"
-            + f" {ctx.main.name}-wt{ctx.project.max_worktrees}.",
+            "Stack worktrees are the main worktree and its siblings"
+            + f" {ctx.main.name}-stack-worktree-1 to"
+            + f" {ctx.main.name}-stack-worktree-{ctx.project.max_worktrees}.",
         )
     commands = context.commands_here(ctx.here)
     if commands.env_file is None:

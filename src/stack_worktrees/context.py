@@ -153,7 +153,7 @@ def _toml(path: Path, missing: str, *details: str) -> Mapping[str, object]:
 def run_in(ctx: Context, name: str, directory: Path, command: tuple[str, ...]) -> None:
     """Runs a project's command in the worktree called name, with its output shown and these set:
 
-        STACK_WORKTREE_NAME   its name, such as wt1
+        STACK_WORKTREE_NAME   its name, such as stack-worktree-1
         STACK_WORKTREE_PATH   its directory
         STACK_WORKTREE_HOST   its hostname, empty when the project has none
         STACK_MAIN_WORKTREE   the main worktree's directory, to copy files from

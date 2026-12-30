@@ -1,9 +1,9 @@
 """Names: the fixed set a project's stack worktrees are served under.
 
-The main worktree is `main`. The others are `wt1` to `wt<max-worktrees>`, each in a directory beside
-the main worktree named after it: `my-app` has `my-app-wt1`, `my-app-wt2` and so on. A worktree's
-host is `<worktree>.<project>.<domain>`, registered in advance wherever a service needs exact URLs,
-such as OAuth redirects.
+The main worktree is `main`. The others are `stack-worktree-1` to `stack-worktree-<max-worktrees>`,
+each in a directory beside the main worktree named after it: `my-app` has `my-app-stack-worktree-1`,
+`my-app-stack-worktree-2` and so on. A worktree's host is `<worktree>.<project>.<domain>`,
+registered in advance wherever a service needs exact URLs, such as OAuth redirects.
 """
 
 import re
@@ -13,7 +13,7 @@ MAIN = "main"
 
 
 def numbered(n: int) -> str:
-    return f"wt{n}"
+    return f"stack-worktree-{n}"
 
 
 def name_of(path: Path, main: Path, max_worktrees: int) -> str | None:
@@ -22,7 +22,7 @@ def name_of(path: Path, main: Path, max_worktrees: int) -> str | None:
         return MAIN
     if path.parent != main.parent:
         return None
-    match = re.fullmatch(re.escape(main.name) + r"-wt([1-9][0-9]*)", path.name)
+    match = re.fullmatch(re.escape(main.name) + r"-stack-worktree-([1-9][0-9]*)", path.name)
     if match is None or int(match[1]) > max_worktrees:
         return None
     return numbered(int(match[1]))

@@ -19,16 +19,21 @@ COMMANDS = Commands(
 
 
 def test_each_value_fills_in_the_slot_its_host_and_its_directory():
-    assert values(COMMANDS, "wt3", "wt3.myapp.dev.example.com", "my-app-wt3") == {
-        "COMPOSE_PROJECT_NAME": "my-app-wt3",
-        "APP_URL": "https://wt3.myapp.dev.example.com",
-        "SESSION_DOMAIN": "wt3.myapp.dev.example.com",
-        "NAME": "wt3",
+    assert values(
+        COMMANDS,
+        "stack-worktree-3",
+        "stack-worktree-3.myapp.dev.example.com",
+        "my-app-stack-worktree-3",
+    ) == {
+        "COMPOSE_PROJECT_NAME": "my-app-stack-worktree-3",
+        "APP_URL": "https://stack-worktree-3.myapp.dev.example.com",
+        "SESSION_DOMAIN": "stack-worktree-3.myapp.dev.example.com",
+        "NAME": "stack-worktree-3",
         "SECURE": "true",
     }
 
 
 def test_a_value_that_uses_the_host_needs_the_project_to_have_hostnames():
-    assert values(COMMANDS, "wt3", None, "my-app-wt3") == Invalid(
+    assert values(COMMANDS, "stack-worktree-3", None, "my-app-stack-worktree-3") == Invalid(
         "env.APP_URL uses {host}, but the project sets no name."
     )

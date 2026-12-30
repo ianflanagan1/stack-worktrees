@@ -14,9 +14,9 @@ from stack_worktrees import branches, context, names
 from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
-Removes a stack worktree, such as wt3, freeing its name: runs the project's down command
-there, which stops its stack and deletes its data, then removes the worktree. The branch is kept,
-and it says how many of its commits aren't on the base branch yet. It won't remove one
+Removes a stack worktree, such as stack-worktree-3, freeing its name: runs the project's down
+command there, which stops its stack and deletes its data, then removes the worktree. The branch is
+kept, and it says how many of its commits aren't on the base branch yet. It won't remove one
 with uncommitted changes or commits on no branch, which removing it would lose. In a repository
 on the worktree pool, it won't remove one on a branch that pool worktrees are still working for,
 or when it can't tell whether any are, as removing it could strand their work. It asks you to type
@@ -46,7 +46,7 @@ def register(subparsers: cli.Subparsers) -> None:
         _Arguments,
         lambda args: rm(context.load(), args.name),
     )
-    _ = parser.add_argument("name", help="the worktree to remove, such as wt3")
+    _ = parser.add_argument("name", help="the worktree to remove, such as stack-worktree-3")
 
 
 def rm(ctx: Context, name: str) -> Done | NothingToDo:
@@ -55,7 +55,7 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
     if name not in {names.numbered(n) for n in range(1, ctx.project.max_worktrees + 1)}:
         raise Precondition(
             f"{name} isn't a stack worktree.",
-            f"They are wt1 to wt{ctx.project.max_worktrees}.",
+            f"They are stack-worktree-1 to stack-worktree-{ctx.project.max_worktrees}.",
         )
     worktree = ctx.used().get(name)
     if worktree is None:

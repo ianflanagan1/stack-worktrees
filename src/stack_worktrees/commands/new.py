@@ -16,7 +16,8 @@ from stack_worktrees.context import Context
 from stack_worktrees.standing import Standing
 
 _DESCRIPTION = """\
-Creates a worktree for a branch in the lowest free name, beside the main worktree as <main>-wt<n>.
+Creates a worktree for a branch in the lowest free name, beside the main worktree as
+<main>-stack-worktree-<n>.
 
 It fetches first. A branch that exists, here or on the remote, is checked out, and fast-forwarded
 when it's only behind the remote's. Any other name makes a new branch, from the project's base

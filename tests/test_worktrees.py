@@ -7,11 +7,11 @@ worktree /home/me/projects/my-app
 HEAD 1111111111111111111111111111111111111111
 branch refs/heads/main
 
-worktree /home/me/projects/my-app-wt1
+worktree /home/me/projects/my-app-stack-worktree-1
 HEAD 2222222222222222222222222222222222222222
 detached
 
-worktree /home/me/projects/my-app-wt2
+worktree /home/me/projects/my-app-stack-worktree-2
 HEAD 3333333333333333333333333333333333333333
 branch refs/heads/try-something
 locked
@@ -27,12 +27,12 @@ def test_each_worktree_is_read_with_its_path_commit_and_branch():
             "main",
         ),
         Worktree(
-            Path("/home/me/projects/my-app-wt1"),
+            Path("/home/me/projects/my-app-stack-worktree-1"),
             "2222222222222222222222222222222222222222",
             None,
         ),
         Worktree(
-            Path("/home/me/projects/my-app-wt2"),
+            Path("/home/me/projects/my-app-stack-worktree-2"),
             "3333333333333333333333333333333333333333",
             "try-something",
         ),
