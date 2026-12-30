@@ -6,12 +6,13 @@
 # what its fixers change after the rebase.
 land_verify = "pre-commit"
 
-# config.toml holds your domain, and git ignores it. A slot copies the main
-# checkout's, so stack-worktrees run from the slot reads the same settings.
+# config.toml holds your domain, and git ignores it. A pool worktree copies
+# the main checkout's, so stack-worktrees run from the pool worktree reads the
+# same settings.
 copy = ["config.toml"]
 
-# Each watched lockfile's setup command, run in a slot when the lockfile
-# differs from the one the slot last ran it for. The slot builds its own
+# Each watched lockfile's setup command, run on acquire when the lockfile
+# differs from the one it last ran for. The pool worktree builds its own
 # .venv from uv.lock; it never shares the main checkout's.
 [[lockfiles]]
 path = "devbox.lock"

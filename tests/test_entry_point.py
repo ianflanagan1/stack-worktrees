@@ -272,7 +272,7 @@ def on_a_branch(main: Path) -> Path:
 
 
 @pytest.mark.parametrize("settings", [".config/pool-worktrees.toml", "pool-worktrees.toml"])
-def test_a_worktree_whose_branch_pool_slots_still_work_for_is_not_removed(
+def test_a_worktree_whose_branch_pool_worktrees_still_work_for_is_not_removed(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, settings: str
 ):
     in_pool(main, settings)
@@ -280,22 +280,23 @@ def test_a_worktree_whose_branch_pool_slots_still_work_for_is_not_removed(
     log = fake_devbox(
         tmp_path,
         monkeypatch,
-        "echo 'slot-01  held by a live session'; echo 'slot-03  2 commits not in feature'",
+        "echo 'pool-worktree-01  held by a live session';"
+        + " echo 'pool-worktree-03  2 commits not in feature'",
     )
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
     assert result.stderr == (
-        "⚠️ Pool slots are still working for feature, which removing wt1 could strand.\n"
-        "slot-01  held by a live session\n"
-        "slot-03  2 commits not in feature\n"
-        "Land or discard their work first: `task pool:land` from inside the slot, or"
-        " `task pool:discard SLOT=slot-NN` from the main checkout.\n"
+        "⚠️ Pool worktrees are still working for feature, which removing wt1 could strand.\n"
+        "pool-worktree-01  held by a live session\n"
+        "pool-worktree-03  2 commits not in feature\n"
+        "Land or discard their work first: `task pool:land` from inside the pool worktree, or"
+        " `task pool:discard POOL_WORKTREE=pool-worktree-NN` from the main checkout.\n"
     )
     assert log.read_text() == f"{wt1.resolve()} run -- task pool:in-use BRANCH=feature\n"
     assert wt1.is_dir()
 
 
-def test_a_worktree_is_not_removed_when_it_cannot_tell_which_pool_slots_work_for_it(
+def test_a_worktree_is_not_removed_when_it_cannot_tell_which_pool_worktrees_work_for_it(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     in_pool(main, ".config/pool-worktrees.toml")
@@ -304,14 +305,14 @@ def test_a_worktree_is_not_removed_when_it_cannot_tell_which_pool_slots_work_for
     result = launch("rm", "wt1", cwd=main)
     assert result.returncode == 1
     assert result.stderr == (
-        "⚠️ Can't tell whether pool slots are working for feature, so wt1 wasn't removed.\n"
+        "⚠️ Can't tell whether pool worktrees are working for feature, so wt1 wasn't removed.\n"
         "devbox run -- task pool:in-use BRANCH=feature failed:\n"
         'task: No tasks with name "in-use"\n'
     )
     assert wt1.is_dir()
 
 
-def test_a_worktree_no_pool_slot_works_for_goes_on_to_confirmation(
+def test_a_worktree_no_pool_worktree_works_for_goes_on_to_confirmation(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     in_pool(main, ".config/pool-worktrees.toml")
@@ -322,7 +323,7 @@ def test_a_worktree_no_pool_slot_works_for_goes_on_to_confirmation(
     assert log.read_text() == f"{wt1.resolve()} run -- task pool:in-use BRANCH=feature\n"
 
 
-def test_a_detached_worktree_skips_the_pool_slot_check(
+def test_a_detached_worktree_skips_the_pool_worktree_check(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     in_pool(main, ".config/pool-worktrees.toml")
@@ -334,7 +335,7 @@ def test_a_detached_worktree_skips_the_pool_slot_check(
     assert not log.exists()
 
 
-def test_a_repository_outside_the_pool_skips_the_pool_slot_check(
+def test_a_repository_outside_the_pool_skips_the_pool_worktree_check(
     main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
     _ = on_a_branch(main)

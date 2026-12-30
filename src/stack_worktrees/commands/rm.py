@@ -18,7 +18,7 @@ Removes a stack worktree, such as wt3, freeing its name: runs the project's down
 there, which stops its stack and deletes its data, then removes the worktree. The branch is kept,
 and it says how many of its commits aren't on the base branch yet. It won't remove one
 with uncommitted changes or commits on no branch, which removing it would lose. In a repository
-on the worktree pool, it won't remove one on a branch that pool slots are still working for,
+on the worktree pool, it won't remove one on a branch that pool worktrees are still working for,
 or when it can't tell whether any are, as removing it could strand their work. It asks you to type
 its name first.
 """
@@ -72,7 +72,7 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
         )
     in_pool = any((ctx.main / settings).is_file() for settings in _POOL_SETTINGS)
     if worktree.branch is not None and in_pool:
-        _refuse_while_pool_slots_work_for(worktree.branch, worktree.path, name)
+        _refuse_while_pool_worktrees_work_for(worktree.branch, worktree.path, name)
     if ask(f"This stops {name}'s stack and deletes its data. Type {name} to remove it: ") != name:
         raise Precondition("Not confirmed, so nothing was removed.")
 
@@ -100,21 +100,22 @@ def _kept(ctx: Context, branch: str) -> str:
             return f"Kept branch {branch}: {count} commits aren't on {base} yet."
 
 
-def _refuse_while_pool_slots_work_for(branch: str, directory: Path, name: str) -> None:
-    """Raises Precondition while an pool name is working for the branch, by the pool's own
+def _refuse_while_pool_worktrees_work_for(branch: str, directory: Path, name: str) -> None:
+    """Raises Precondition while a pool worktree is working for the branch, by the pool's own
     account, or when the pool can't say. Every repository in the pool has devbox."""
     command = ("devbox", "run", "--", "task", "pool:in-use", f"BRANCH={branch}")
     result = subprocess.run(command, cwd=directory, capture_output=True, text=True, check=False)
     if result.returncode != 0:
         raise Precondition(
-            f"Can't tell whether pool slots are working for {branch}, so {name} wasn't removed.",
+            f"Can't tell whether pool worktrees are working for {branch}, so {name}"
+            + " wasn't removed.",
             f"{' '.join(command)} failed:",
             *result.stderr.strip().splitlines(),
         )
     if working := [line for line in result.stdout.splitlines() if line.strip()]:
         raise Precondition(
-            f"Pool slots are still working for {branch}, which removing {name} could strand.",
+            f"Pool worktrees are still working for {branch}, which removing {name} could strand.",
             *working,
-            "Land or discard their work first: `task pool:land` from inside the slot, or"
-            + " `task pool:discard SLOT=slot-NN` from the main checkout.",
+            "Land or discard their work first: `task pool:land` from inside the pool worktree, or"
+            + " `task pool:discard POOL_WORKTREE=pool-worktree-NN` from the main checkout.",
         )
