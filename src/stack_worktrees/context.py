@@ -1,4 +1,4 @@
-"""Gathering what every command works from: the repository's checkouts, the project's config and
+"""Gathering what every command works from: the repository's worktrees, the project's config and
 this machine's."""
 
 import os
@@ -28,7 +28,7 @@ CONFIG = Path(os.environ.get("STACK_WORKTREES_CONFIG") or Path(sys.prefix).paren
 @dataclass(frozen=True)
 class Context:
     main: Path  # the main worktree
-    here: Path  # the checkout the command was run in
+    here: Path  # the worktree the command was run in
     project: Project
     machine: Machine
     worktrees: list[Worktree]
@@ -53,7 +53,7 @@ def load() -> Context:
 
 def _project(here: Path) -> Project:
     """The project's settings as committed on the default branch, which every new worktree starts
-    from, so every checkout goes by the same names. Says so on stderr when this checkout's own copy
+    from, so every worktree goes by the same names. Says so on stderr when this worktree's own copy
     differs, as its edits aren't used until they're committed there."""
     settings = repo_settings.read(Source.LOCAL_DEFAULT_BRANCH, here, config.FILE, Version)
     match settings:
@@ -98,7 +98,7 @@ def _toml(path: Path, missing: str, *details: str) -> Mapping[str, object]:
 
 
 def run_in(directory: Path, command: tuple[str, ...]) -> None:
-    """Runs a project's command in a checkout, with its output shown. Raises Failure when it
+    """Runs a project's command in a worktree, with its output shown. Raises Failure when it
     exits non-zero."""
     if subprocess.run(command, cwd=directory, check=False).returncode != 0:
         raise Failure(f"{' '.join(command)} failed in {directory}.")

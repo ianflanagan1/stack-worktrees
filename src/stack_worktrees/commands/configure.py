@@ -1,4 +1,4 @@
-"""`stack-worktrees configure`: set this checkout's .env for its name."""
+"""`stack-worktrees configure`: set this worktree's .env for its name."""
 
 import argparse
 from typing import final
@@ -10,12 +10,12 @@ from stack_worktrees import context, envfile, names, settings
 from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
-Sets the variables in this checkout's .env file for its name: its URL, its compose project and
+Sets the variables in this worktree's .env file for its name: its URL, its compose project and
 whatever else the project's .config/stack-worktrees.toml lists. Every other line is kept.
 Run it once in the main worktree; `stack-worktrees new` runs it for each new worktree.
 
-The name is the checkout's own: the main worktree is main, and a sibling named <main>-wt<n> is
-wt<n>. It refuses a checkout laid out any other way.
+The name is the worktree's own: the main worktree is main, and a sibling named <main>-wt<n> is
+wt<n>. It refuses a worktree laid out any other way.
 """
 
 
@@ -27,7 +27,7 @@ class _Arguments(argparse.Namespace):
 def register(subparsers: cli.Subparsers) -> None:
     _ = subparsers.add_command(
         "configure",
-        "set this checkout's .env for its name",
+        "set this worktree's .env for its name",
         _DESCRIPTION,
         _Arguments,
         lambda _: configure(context.load()),

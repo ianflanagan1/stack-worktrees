@@ -42,7 +42,7 @@ class Project:
     name: str  # the DNS label under the domain: <worktree>.<name>.<domain>
     max_worktrees: int  # how many worktrees besides the main worktree
     base_branch: str | None  # the branch a new worktree starts from; None for the default branch
-    env_file: Path  # relative to the checkout
+    env_file: Path  # relative to the worktree
     env: dict[str, str]  # variables to set in env_file, with {worktree}, {host} and {dir}
     up: tuple[str, ...]  # run in a new worktree, to start its stack
     refresh: tuple[str, ...]  # run in a worktree, to bring its stack up to date with its code
@@ -73,7 +73,7 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
         return Invalid("base-branch must name a branch.")
     env_file = table.get("env-file")
     if not isinstance(env_file, str) or not env_file:
-        return Invalid("env-file must name the checkout's .env file.")
+        return Invalid("env-file must name the worktree's .env file.")
 
     try:
         env = msgspec.convert(table.get("env", {}), type=dict[str, str])

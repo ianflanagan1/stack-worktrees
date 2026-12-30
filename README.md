@@ -33,9 +33,9 @@ The main worktree is `main`; other stack worktrees take `wt1` to `wt9`. They're 
 |---|---|
 | `stack-worktrees` or `stack-worktrees list` | Lists the stack worktrees, with each one's URL, directory and what it has checked out, marking a worktree switched away from the branch it was made for |
 | `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Copies the main worktree's `.env`, so it has the same secrets, sets the worktree's variables in it, and runs the project's `up` command |
-| `stack-worktrees refresh` | Runs the project's `refresh` command in this checkout, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
-| `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type the pool worktree's name |
-| `stack-worktrees configure` | Sets this checkout's `.env` for its name: `main` in the main worktree, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main worktree. Refuses a checkout laid out any other way |
+| `stack-worktrees refresh` | Runs the project's `refresh` command in this worktree, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
+| `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type the worktree's name |
+| `stack-worktrees configure` | Sets this worktree's `.env` for its name: `main` in the main worktree, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main worktree. Refuses a worktree laid out any other way |
 
 ## One branch, one worktree
 
@@ -73,7 +73,7 @@ Where `main` is what's in production and features branch from `develop`, set `ba
 
 ## Configuring a project
 
-A project declares its stack worktrees in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. stack-worktrees reads the copy committed on the default branch, which every new worktree starts from, so every checkout goes by the same names. An edit takes effect once it's committed there; until then, stack-worktrees says on stderr that your checkout's copy isn't used:
+A project declares its stack worktrees in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. stack-worktrees reads the copy committed on the default branch, which every new worktree starts from, so every worktree goes by the same names. An edit takes effect once it's committed there; until then, stack-worktrees says on stderr that your worktree's copy isn't used:
 
 ```toml
 #:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v1.json
@@ -81,9 +81,9 @@ version = 1                       # the version of this file's format: see schem
 name = "myapp"                    # the DNS label: <worktree>.myapp.<domain>
 max-worktrees = 9                 # stack worktrees besides the main worktree (default 9)
 base-branch = "main"              # the branch new branches start from (default: the repository's default branch)
-env-file = "app/.env"             # the checkout's .env, gitignored
+env-file = "app/.env"             # the worktree's .env, gitignored
 up = ["task", "setup"]            # run in a new worktree, to start its stack (optional)
-refresh = ["task", "setup"]       # run by stack-worktrees refresh, to update a running stack to its checkout's code (optional)
+refresh = ["task", "setup"]       # run by stack-worktrees refresh, to update a running stack to its worktree's code (optional)
 down = ["task", "down:delete"]    # run before removing one, to stop its stack and delete its data (optional)
 
 [env]                             # set in env-file; {worktree}, {host} and {dir} are filled in
@@ -92,7 +92,7 @@ COMPOSE_FILE = "compose.yaml:compose.local-https-proxy.yaml"
 APP_URL = "https://{host}"
 ```
 
-`{worktree}` is `main` or `wt<n>`, `{host}` is `<worktree>.<name>.<domain>`, and `{dir}` is the checkout directory's name. Every other line of the `.env` file is kept as it is.
+`{worktree}` is `main` or `wt<n>`, `{host}` is `<worktree>.<name>.<domain>`, and `{dir}` is the worktree directory's name. Every other line of the `.env` file is kept as it is.
 
 Give each one's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"` does, so stacks don't share containers or volumes, and publish no fixed host ports, so they don't collide.
 

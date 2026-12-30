@@ -1,4 +1,4 @@
-"""What a checkout's .env file is set to for its name."""
+"""What a worktree's .env file is set to for its name."""
 
 from stack_worktrees.config import Project
 from stack_worktrees.names import host

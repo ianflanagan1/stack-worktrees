@@ -128,7 +128,7 @@ def test_settings_are_read_as_committed_on_the_default_branch(main: Path):
     assert "APP_URL=https://main.myapp.dev.example.com" in (main / "app" / ".env").read_text()
 
 
-def test_edits_to_a_checkouts_own_copy_are_said_to_be_unused(main: Path):
+def test_edits_to_a_worktrees_own_copy_are_said_to_be_unused(main: Path):
     settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(SETTINGS.replace("myapp", "edited"))
     result = launch("configure", cwd=main)
@@ -350,7 +350,7 @@ def test_the_main_worktree_cannot_be_removed(main: Path):
     assert (result.returncode, result.stderr) == (1, "⚠️ The main worktree can't be removed.\n")
 
 
-def test_a_checkout_outside_the_pool_is_not_configured(main: Path):
+def test_a_worktree_outside_the_pool_is_not_configured(main: Path):
     elsewhere = main.parent / "elsewhere"
     _ = git(main, "worktree", "add", "--quiet", "--detach", str(elsewhere))
     result = launch("configure", cwd=elsewhere)
@@ -541,7 +541,7 @@ def test_list_marks_a_worktree_switched_away_from_the_branch_it_was_made_for(mai
     assert line.endswith("  other  ⚠️ made for feature")
 
 
-def test_refresh_runs_the_projects_command_in_the_checkout_it_is_run_in(main: Path):
+def test_refresh_runs_the_projects_command_in_the_worktree_it_is_run_in(main: Path):
     wt1 = on_a_branch(main)
     result = launch("refresh", cwd=wt1)
     assert (result.returncode, result.stdout) == (
