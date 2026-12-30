@@ -15,14 +15,14 @@ from stack_worktrees.context import Context
 from stack_worktrees.standing import Standing
 
 _DESCRIPTION = """\
-Creates a worktree for a branch in the lowest free name, beside the main checkout as <main>-wt<n>.
+Creates a worktree for a branch in the lowest free name, beside the main worktree as <main>-wt<n>.
 
 It fetches first. A branch that exists, here or on the remote, is checked out, and fast-forwarded
 when it's only behind the remote's. Any other name makes a new branch, from the project's base
 branch, or the repository's default branch when it sets none: from the local copy, or the remote's
 when the local one is behind it. The base branch itself is never moved.
 
-The worktree's .env file starts as a copy of the main checkout's, so it has the same secrets, with
+The worktree's .env file starts as a copy of the main worktree's, so it has the same secrets, with
 its own URL and compose project set. Then it runs the project's up command there, to start
 the stack.
 
@@ -67,7 +67,7 @@ def new(ctx: Context, branch: str) -> Done:
         raise Precondition(f"{path} already exists, but isn't a worktree.", "Move it away first.")
     main_env = ctx.main / project.env_file
     if not main_env.is_file():
-        raise Precondition(f"No {project.env_file} in the main checkout to copy.")
+        raise Precondition(f"No {project.env_file} in the main worktree to copy.")
     if not proc.succeeds("git", "check-ref-format", branches.local_ref(branch)):
         raise Precondition(f"{branch} isn't a valid branch name.")
     for worktree in ctx.worktrees:

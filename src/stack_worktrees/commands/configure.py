@@ -12,9 +12,9 @@ from stack_worktrees.context import Context
 _DESCRIPTION = """\
 Sets the variables in this checkout's .env file for its name: its URL, its compose project and
 whatever else the project's .config/stack-worktrees.toml lists. Every other line is kept.
-Run it once in the main checkout; `stack-worktrees new` runs it for each new worktree.
+Run it once in the main worktree; `stack-worktrees new` runs it for each new worktree.
 
-The name is the checkout's own: the main checkout is main, and a sibling named <main>-wt<n> is
+The name is the checkout's own: the main worktree is main, and a sibling named <main>-wt<n> is
 wt<n>. It refuses a checkout laid out any other way.
 """
 
@@ -39,7 +39,7 @@ def configure(ctx: Context) -> Done | NothingToDo:
     if name is None:
         raise Precondition(
             f"{ctx.here} isn't a stack worktree.",
-            f"Stack worktrees are the main checkout and its siblings {ctx.main.name}-wt1 to"
+            f"Stack worktrees are the main worktree and its siblings {ctx.main.name}-wt1 to"
             + f" {ctx.main.name}-wt{ctx.project.max_worktrees}.",
         )
     path = ctx.here / ctx.project.env_file

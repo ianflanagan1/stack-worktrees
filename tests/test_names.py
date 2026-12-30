@@ -3,16 +3,16 @@ from pathlib import Path
 from stack_worktrees.names import MAIN, host, lowest_free, name_of, path_for
 
 PROJECTS = Path("/home/me/projects")
-MAIN_CHECKOUT = PROJECTS / "my-app"
+MAIN_WORKTREE = PROJECTS / "my-app"
 
 
-def test_the_main_checkout_is_the_main_slot():
-    assert name_of(MAIN_CHECKOUT, MAIN_CHECKOUT, 9) == MAIN
+def test_the_main_worktree_is_the_main_slot():
+    assert name_of(MAIN_WORKTREE, MAIN_WORKTREE, 9) == MAIN
 
 
-def test_a_sibling_named_after_the_main_checkout_with_a_slot_number_is_that_slot():
-    assert name_of(PROJECTS / "my-app-wt1", MAIN_CHECKOUT, 9) == "wt1"
-    assert name_of(PROJECTS / "my-app-wt9", MAIN_CHECKOUT, 9) == "wt9"
+def test_a_sibling_named_after_the_main_worktree_with_a_slot_number_is_that_slot():
+    assert name_of(PROJECTS / "my-app-wt1", MAIN_WORKTREE, 9) == "wt1"
+    assert name_of(PROJECTS / "my-app-wt9", MAIN_WORKTREE, 9) == "wt9"
 
 
 def test_a_worktree_anywhere_else_or_numbered_outside_the_pool_has_no_slot():
@@ -25,12 +25,12 @@ def test_a_worktree_anywhere_else_or_numbered_outside_the_pool_has_no_slot():
         PROJECTS / "nested" / "my-app-wt1",
         PROJECTS / "other-app-wt1",
     ):
-        assert name_of(path, MAIN_CHECKOUT, 9) is None, path
+        assert name_of(path, MAIN_WORKTREE, 9) is None, path
 
 
-def test_a_slot_lives_beside_the_main_checkout():
-    assert path_for("wt3", MAIN_CHECKOUT) == PROJECTS / "my-app-wt3"
-    assert path_for(MAIN, MAIN_CHECKOUT) == MAIN_CHECKOUT
+def test_a_slot_lives_beside_the_main_worktree():
+    assert path_for("wt3", MAIN_WORKTREE) == PROJECTS / "my-app-wt3"
+    assert path_for(MAIN, MAIN_WORKTREE) == MAIN_WORKTREE
 
 
 def test_the_lowest_unused_slot_is_taken_next():

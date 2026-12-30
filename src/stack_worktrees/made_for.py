@@ -19,7 +19,7 @@ def record(worktree: Path, branch: str) -> None:
 
 
 def read(worktree: Path) -> str | None:
-    """The branch worktree was made for, or None when none was recorded, as for the main checkout
+    """The branch worktree was made for, or None when none was recorded, as for the main worktree
     and a worktree made without stack-worktrees, or its directory is gone."""
     if not worktree.is_dir():
         return None

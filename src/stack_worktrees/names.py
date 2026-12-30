@@ -1,7 +1,7 @@
 """Names: the fixed set a project's stack worktrees are served under.
 
-The main checkout is `main`. The others are `wt1` to `wt<max-worktrees>`, each in a directory beside
-the main checkout named after it: `my-app` has `my-app-wt1`, `my-app-wt2` and so on. A worktree's
+The main worktree is `main`. The others are `wt1` to `wt<max-worktrees>`, each in a directory beside
+the main worktree named after it: `my-app` has `my-app-wt1`, `my-app-wt2` and so on. A worktree's
 host is `<worktree>.<project>.<domain>`, registered in advance wherever a service needs exact URLs,
 such as OAuth redirects.
 """

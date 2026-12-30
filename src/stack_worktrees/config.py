@@ -40,7 +40,7 @@ class Version(IntEnum):
 @dataclass(frozen=True)
 class Project:
     name: str  # the DNS label under the domain: <worktree>.<name>.<domain>
-    max_worktrees: int  # how many worktrees besides the main checkout
+    max_worktrees: int  # how many worktrees besides the main worktree
     base_branch: str | None  # the branch a new worktree starts from; None for the default branch
     env_file: Path  # relative to the checkout
     env: dict[str, str]  # variables to set in env_file, with {worktree}, {host} and {dir}

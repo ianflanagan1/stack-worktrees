@@ -23,7 +23,7 @@ or when it can't tell whether any are, as removing it could strand their work. I
 its name first.
 """
 
-# A repository is in the worktree pool when its main checkout has one of these files.
+# A repository is in the worktree pool when its main worktree has one of these files.
 _POOL_SETTINGS = (".config/pool-worktrees.toml", "pool-worktrees.toml")
 
 
@@ -51,7 +51,7 @@ def register(subparsers: cli.Subparsers) -> None:
 
 def rm(ctx: Context, name: str) -> Done | NothingToDo:
     if name == names.MAIN:
-        raise Precondition("The main checkout can't be removed.")
+        raise Precondition("The main worktree can't be removed.")
     if name not in {names.numbered(n) for n in range(1, ctx.project.max_worktrees + 1)}:
         raise Precondition(
             f"{name} isn't a stack worktree.", f"They are wt1 to wt{ctx.project.max_worktrees}."
@@ -117,5 +117,5 @@ def _refuse_while_pool_worktrees_work_for(branch: str, directory: Path, name: st
             f"Pool worktrees are still working for {branch}, which removing {name} could strand.",
             *working,
             "Land or discard their work first: `task pool:land` from inside the pool worktree, or"
-            + " `task pool:discard POOL_WORKTREE=pool-worktree-NN` from the main checkout.",
+            + " `task pool:discard POOL_WORKTREE=pool-worktree-NN` from the main worktree.",
         )

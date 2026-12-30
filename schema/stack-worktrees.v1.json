@@ -17,7 +17,7 @@
       "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
     },
     "max-worktrees": {
-      "description": "How many worktrees besides the main checkout.",
+      "description": "How many worktrees besides the main worktree.",
       "type": "integer",
       "minimum": 1,
       "maximum": 99,

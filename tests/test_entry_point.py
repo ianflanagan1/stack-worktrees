@@ -30,7 +30,7 @@ APP_URL = "https://{host}"
 
 @pytest.fixture
 def main(tmp_path: Path) -> Path:
-    """A main checkout, my-app, with a project config and a gitignored .env holding a secret."""
+    """A main worktree, my-app, with a project config and a gitignored .env holding a secret."""
     repo = tmp_path / "my-app"
     (repo / "app").mkdir(parents=True)
     (repo / ".config").mkdir()
@@ -140,7 +140,7 @@ def test_edits_to_a_checkouts_own_copy_are_said_to_be_unused(main: Path):
     assert "APP_URL=https://main.myapp.dev.example.com" in (main / "app" / ".env").read_text()
 
 
-def test_configure_sets_the_main_checkouts_env_for_the_main_slot(main: Path):
+def test_configure_sets_the_main_worktrees_env_for_the_main_slot(main: Path):
     result = launch("configure", cwd=main)
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith(
@@ -153,7 +153,7 @@ def test_configure_sets_the_main_checkouts_env_for_the_main_slot(main: Path):
     assert launch("configure", cwd=main).stdout == "➖ app/.env is already set for main.\n"
 
 
-def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_checkouts_secrets(main: Path):
+def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_worktrees_secrets(main: Path):
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 0, result.stderr
     wt1 = main.parent / "my-app-wt1"
@@ -290,7 +290,7 @@ def test_a_worktree_whose_branch_pool_worktrees_still_work_for_is_not_removed(
         "pool-worktree-01  held by a live session\n"
         "pool-worktree-03  2 commits not in feature\n"
         "Land or discard their work first: `task pool:land` from inside the pool worktree, or"
-        " `task pool:discard POOL_WORKTREE=pool-worktree-NN` from the main checkout.\n"
+        " `task pool:discard POOL_WORKTREE=pool-worktree-NN` from the main worktree.\n"
     )
     assert log.read_text() == f"{wt1.resolve()} run -- task pool:in-use BRANCH=feature\n"
     assert wt1.is_dir()
@@ -345,9 +345,9 @@ def test_a_repository_outside_the_pool_skips_the_pool_worktree_check(
     assert not log.exists()
 
 
-def test_the_main_checkout_cannot_be_removed(main: Path):
+def test_the_main_worktree_cannot_be_removed(main: Path):
     result = launch("rm", "main", cwd=main)
-    assert (result.returncode, result.stderr) == (1, "⚠️ The main checkout can't be removed.\n")
+    assert (result.returncode, result.stderr) == (1, "⚠️ The main worktree can't be removed.\n")
 
 
 def test_a_checkout_outside_the_pool_is_not_configured(main: Path):
@@ -357,7 +357,7 @@ def test_a_checkout_outside_the_pool_is_not_configured(main: Path):
     assert (result.returncode, result.stderr) == (
         1,
         f"⚠️ {elsewhere.resolve()} isn't a stack worktree.\n"
-        + "Stack worktrees are the main checkout and its siblings my-app-wt1 to my-app-wt2.\n",
+        + "Stack worktrees are the main worktree and its siblings my-app-wt1 to my-app-wt2.\n",
     )
 
 

@@ -23,7 +23,7 @@ Runs on macOS and Linux. Built on [cli-kit](https://github.com/ianflanagan1/cli-
 
 ## Why a fixed set of names
 
-The main checkout is `main`; other stack worktrees take `wt1` to `wt9`. They're numbered rather than named after the work, because services that redirect back to your app, such as Google's and Discord's OAuth, accept only exact URLs registered in advance. A fixed set can be registered once, and every worktree's login then works just as production's does.
+The main worktree is `main`; other stack worktrees take `wt1` to `wt9`. They're numbered rather than named after the work, because services that redirect back to your app, such as Google's and Discord's OAuth, accept only exact URLs registered in advance. A fixed set can be registered once, and every worktree's login then works just as production's does.
 
 ## Commands
 
@@ -32,10 +32,10 @@ The main checkout is `main`; other stack worktrees take `wt1` to `wt9`. They're 
 | Command | Does |
 |---|---|
 | `stack-worktrees` or `stack-worktrees list` | Lists the stack worktrees, with each one's URL, directory and what it has checked out, marking a worktree switched away from the branch it was made for |
-| `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main checkout as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Copies the main checkout's `.env`, so it has the same secrets, sets the worktree's variables in it, and runs the project's `up` command |
+| `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Copies the main worktree's `.env`, so it has the same secrets, sets the worktree's variables in it, and runs the project's `up` command |
 | `stack-worktrees refresh` | Runs the project's `refresh` command in this checkout, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
 | `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type the pool worktree's name |
-| `stack-worktrees configure` | Sets this checkout's `.env` for its name: `main` in the main checkout, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main checkout. Refuses a checkout laid out any other way |
+| `stack-worktrees configure` | Sets this checkout's `.env` for its name: `main` in the main worktree, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main worktree. Refuses a checkout laid out any other way |
 
 ## One branch, one worktree
 
@@ -79,7 +79,7 @@ A project declares its stack worktrees in `.config/stack-worktrees.toml`, commit
 #:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v1.json
 version = 1                       # the version of this file's format: see schema/
 name = "myapp"                    # the DNS label: <worktree>.myapp.<domain>
-max-worktrees = 9                 # stack worktrees besides the main checkout (default 9)
+max-worktrees = 9                 # stack worktrees besides the main worktree (default 9)
 base-branch = "main"              # the branch new branches start from (default: the repository's default branch)
 env-file = "app/.env"             # the checkout's .env, gitignored
 up = ["task", "setup"]            # run in a new worktree, to start its stack (optional)
@@ -111,7 +111,7 @@ The tools, tasks and their settings come from python-preset-ianf-strict-2, which
 
 Before each commit the hook runs `task pre-commit`: it applies ruff's fixes and formatting, then runs ruff, basedpyright, vulture, `uv audit` and the unit tests, and adds the fixers' changes to the commit. Stage everything first (`git add -A`): the hook refuses a commit that leaves changes unstaged or files untracked. `devbox run -- task check` is CI's version: it changes nothing, fails where a fixer would change a file, and runs the integration tests too. `devbox run -- task --list` lists the rest.
 
-To run parallel Claude Code sessions, each in its own worktree, start each with `task pool:start` from the repository root. That needs the pool-worktrees repository checked out at `~/projects/go/pool-worktrees`; the other tasks work without it. A pool worktree copies the main checkout's `config.toml`. `task setup` links the commands only in the main checkout, never in a pool worktree.
+To run parallel Claude Code sessions, each in its own worktree, start each with `task pool:start` from the repository root. That needs the pool-worktrees repository checked out at `~/projects/go/pool-worktrees`; the other tasks work without it. A pool worktree copies the main worktree's `config.toml`. `task setup` links the commands only in the main worktree, never in a pool worktree.
 
 ## License
 

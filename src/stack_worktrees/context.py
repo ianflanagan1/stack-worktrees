@@ -27,7 +27,7 @@ CONFIG = Path(os.environ.get("STACK_WORKTREES_CONFIG") or Path(sys.prefix).paren
 @final
 @dataclass(frozen=True)
 class Context:
-    main: Path  # the main checkout
+    main: Path  # the main worktree
     here: Path  # the checkout the command was run in
     project: Project
     machine: Machine
