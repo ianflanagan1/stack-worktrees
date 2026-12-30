@@ -1,11 +1,10 @@
 # stack-worktrees
 
-`stack-worktrees` gives each branch you work on a *stack worktree*: a git worktree with a fixed HTTPS hostname, a `.env` file set for it, and its own Docker Compose stack. It creates and removes them, so you can run several copies of a project side by side, each on an origin shaped like production's.
+`stack-worktrees` gives each branch you work on a *stack worktree*: a git worktree with a fixed name, set up by the project's own task and, where the project wants them, with an HTTPS hostname and Docker Compose stack of its own. It creates and removes them, so you can run several copies of a project side by side, each on an origin shaped like production's.
 
 ```
 $ stack-worktrees new login-form
 Created /home/me/projects/my-app-wt1. Created the new branch login-form from main.
-Wrote app/.env for wt1.
 ...
 ✅ Created wt1.
 Created the new branch login-form from main.
@@ -32,10 +31,10 @@ The main worktree is `main`; other stack worktrees take `wt1` to `wt9`. They're 
 | Command | Does |
 |---|---|
 | `stack-worktrees` or `stack-worktrees list` | Lists the stack worktrees, with each one's URL, directory and what it has checked out, marking a worktree switched away from the branch it was made for |
-| `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Copies the main worktree's `.env`, so it has the same secrets, sets the worktree's variables in it, and runs the project's `up` command |
+| `stack-worktrees new <branch>` | Creates a worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-wt<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Then runs the project's `up` command there, which sets it up (see [Setting a worktree up](#setting-a-worktree-up)) |
 | `stack-worktrees refresh` | Runs the project's `refresh` command in this worktree, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
 | `stack-worktrees rm <name>` | Runs the project's `down` command in that worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type the worktree's name |
-| `stack-worktrees configure` | Sets this worktree's `.env` for its name: `main` in the main worktree, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main worktree. Refuses a worktree laid out any other way |
+| `stack-worktrees configure` | Sets this worktree's `.env` for its name: `main` in the main worktree, `wt<n>` in a sibling named `<main>-wt<n>`. Run it once in the main worktree; a new worktree's setup task runs it. Needs the project to set `env-file`. Refuses a worktree laid out any other way |
 
 ## One branch, one worktree
 
@@ -69,24 +68,49 @@ The base branch is the project's `base-branch`, or the repository's default bran
 | has diverged | nowhere: `new` stops |
 | can't be compared, as the fetch failed | the local one, with a warning |
 
-Where `main` is what's in production and features branch from `develop`, set `base-branch = "develop"`. The settings file is read from the repository's default branch, so commit it there.
+Where `main` is what's in production and features branch from `develop`, set `base-branch = "develop"`. `base-branch` is read from the repository's default branch, so commit it there.
+
+## Setting a worktree up
+
+What a new worktree needs is the project's choice, made in its own task. `new` runs `task setup:stack-worktree` in the worktree, through devbox where the project has a `devbox.json`, or the `up` command its settings give. A project with that task and no hostnames or containers needs no settings file.
+
+These variables are set for `up`, `refresh` and `down`:
+
+| Variable | Holds |
+|---|---|
+| `STACK_WORKTREE_NAME` | The worktree's name, such as `wt1` |
+| `STACK_WORKTREE_PATH` | Its directory |
+| `STACK_WORKTREE_HOST` | Its hostname, empty when the project sets no `name` |
+| `STACK_MAIN_WORKTREE` | The main worktree's directory, to copy gitignored files from |
+
+A project whose app reads a `.env` copies the main worktree's, for its secrets, then has `configure` set the values that differ:
+
+```yaml
+setup:stack-worktree:
+  cmds:
+    - cp "$STACK_MAIN_WORKTREE/app/.env" app/.env
+    - stack-worktrees configure
+    - task: setup:once-per-main-or-stack-worktree
+```
 
 ## Configuring a project
 
-A project declares its stack worktrees in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. stack-worktrees reads the copy committed on the default branch, which every new worktree starts from, so every worktree goes by the same names. An edit takes effect once it's committed there; until then, stack-worktrees says on stderr that your worktree's copy isn't used:
+A project with more to say does so in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. Every setting is optional:
 
 ```toml
-#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v1.json
-version = 1                       # the version of this file's format: see schema/
-name = "myapp"                    # the DNS label: <worktree>.myapp.<domain>
+#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v2.json
+version = 2                       # the version of this file's format: see schema/
+name = "myapp"                    # the DNS label: <worktree>.myapp.<domain> (default: no hostnames)
 max-worktrees = 9                 # stack worktrees besides the main worktree (default 9)
 base-branch = "main"              # the branch new branches start from (default: the repository's default branch)
-env-file = "app/.env"             # the worktree's .env, gitignored
-up = ["task", "setup"]            # run in a new worktree, to start its stack (optional)
-refresh = ["task", "setup"]       # run by stack-worktrees refresh, to update a running stack to its worktree's code (optional)
-down = ["task", "down:delete"]    # run before removing one, to stop its stack and delete its data (optional)
 
-[env]                             # set in env-file; {worktree}, {host} and {dir} are filled in
+[worktree]
+up = ["task", "setup:stack-worktree", "up:detach"]   # run in a new worktree (default: the setup:stack-worktree task)
+refresh = ["task", "up:detach"]   # run by stack-worktrees refresh, to update a running stack to its worktree's code
+down = ["task", "down:delete"]    # run before removing one, to stop its stack and delete its data
+env-file = "app/.env"             # the worktree's .env, gitignored, for stack-worktrees configure
+
+[worktree.env]                    # set in env-file; {worktree}, {host} and {dir} are filled in
 COMPOSE_PROJECT_NAME = "{dir}"
 COMPOSE_FILE = "compose.yaml:compose.local-https-proxy.yaml"
 APP_URL = "https://{host}"
@@ -96,6 +120,15 @@ APP_URL = "https://{host}"
 
 Give each one's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"` does, so stacks don't share containers or volumes, and publish no fixed host ports, so they don't collide.
 
+### Which copy is read
+
+| Settings | Read from | Why |
+|---|---|---|
+| `name`, `max-worktrees`, `base-branch` | the copy committed on the default branch | every worktree must go by the same names |
+| `[worktree]` | the worktree's own copy | they name tasks and variables of the code beside them, so a branch that renames one takes its setting along |
+
+An edit to the first three takes effect once it's committed on the default branch; until then, stack-worktrees says on stderr that your worktree's copy isn't used for them. A branch from before a change to the file's format gets no worktree: bring it up to date with the base branch first.
+
 ## Setup
 
 ```sh
@@ -103,7 +136,7 @@ cd ~/projects/cli/stack-worktrees
 devbox run -- task setup   # turns on the git pre-commit hook, builds .venv, creates config.toml, links stack-worktrees into ~/.local/bin, then direnv allow
 ```
 
-Then set `domain` in `config.toml`: the domain every project's dev names go under, such as `dev.example.com`.
+Then set `domain` in `config.toml`: the domain every project's dev names go under, such as `dev.example.com`. Only projects that set a `name` need it.
 
 ## Development
 

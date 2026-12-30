@@ -77,6 +77,13 @@ def not_yet_on(repo: Path, branch: str, base: str) -> int | None:
         return None
     return int(
         proc.output(
-            "git", "-C", str(repo), "rev-list", "--count", local_ref(branch), "--not", *bases
+            "git",
+            "-C",
+            str(repo),
+            "rev-list",
+            "--count",
+            local_ref(branch),
+            "--not",
+            *bases,
         )
     )

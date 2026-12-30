@@ -22,10 +22,14 @@ locked
 def test_each_worktree_is_read_with_its_path_commit_and_branch():
     assert parse(PORCELAIN) == [
         Worktree(
-            Path("/home/me/projects/my-app"), "1111111111111111111111111111111111111111", "main"
+            Path("/home/me/projects/my-app"),
+            "1111111111111111111111111111111111111111",
+            "main",
         ),
         Worktree(
-            Path("/home/me/projects/my-app-wt1"), "2222222222222222222222222222222222222222", None
+            Path("/home/me/projects/my-app-wt1"),
+            "2222222222222222222222222222222222222222",
+            None,
         ),
         Worktree(
             Path("/home/me/projects/my-app-wt2"),

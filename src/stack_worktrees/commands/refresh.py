@@ -6,7 +6,7 @@ from typing import final
 from cli_kit import cli
 from cli_kit.outcome import Done, Precondition
 
-from stack_worktrees import context, names
+from stack_worktrees import context
 from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
@@ -36,13 +36,12 @@ def refresh(ctx: Context) -> Done:
     name = ctx.name_of(ctx.here)
     if name is None:
         raise Precondition(f"{ctx.here} isn't a stack worktree, so it has no stack.")
-    if not ctx.project.refresh:
+    command = context.commands_here(ctx.here).refresh
+    if not command:
         raise Precondition(
             "The project sets no refresh command.",
-            "Set refresh in .config/stack-worktrees.toml.",
+            "Set refresh under [worktree] in .config/stack-worktrees.toml.",
         )
-    context.run_in(ctx.here, ctx.project.refresh)
-    return Done(
-        f"Refreshed {name}.",
-        f"https://{names.host(name, ctx.project.name, ctx.machine.domain)}",
-    )
+    context.run_in(ctx, name, ctx.here, command)
+    url = ctx.url(name)
+    return Done(f"Refreshed {name}.", *(() if url is None else (url,)))

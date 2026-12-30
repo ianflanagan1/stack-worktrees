@@ -54,7 +54,8 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
         raise Precondition("The main worktree can't be removed.")
     if name not in {names.numbered(n) for n in range(1, ctx.project.max_worktrees + 1)}:
         raise Precondition(
-            f"{name} isn't a stack worktree.", f"They are wt1 to wt{ctx.project.max_worktrees}."
+            f"{name} isn't a stack worktree.",
+            f"They are wt1 to wt{ctx.project.max_worktrees}.",
         )
     worktree = ctx.used().get(name)
     if worktree is None:
@@ -64,7 +65,15 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
     if changes := proc.output("git", "-C", path, "status", "--porcelain"):
         raise Precondition(f"{name} has uncommitted changes.", *changes.splitlines())
     if unreachable := proc.output(
-        "git", "-C", path, "log", "--oneline", "HEAD", "--not", "--branches", "--remotes"
+        "git",
+        "-C",
+        path,
+        "log",
+        "--oneline",
+        "HEAD",
+        "--not",
+        "--branches",
+        "--remotes",
     ):
         raise Precondition(
             f"{name} has commits on no branch, which removing it would lose.",
@@ -73,13 +82,14 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
     in_pool = any((ctx.main / settings).is_file() for settings in _POOL_SETTINGS)
     if worktree.branch is not None and in_pool:
         _refuse_while_pool_worktrees_work_for(worktree.branch, worktree.path, name)
+    down = context.commands_here(worktree.path).down
     if ask(f"This stops {name}'s stack and deletes its data. Type {name} to remove it: ") != name:
         raise Precondition("Not confirmed, so nothing was removed.")
 
     kept = () if worktree.branch is None else (_kept(ctx, worktree.branch),)
-    if ctx.project.down:
-        context.run_in(worktree.path, ctx.project.down)
-        changed(f"Ran {' '.join(ctx.project.down)}.")
+    if down:
+        context.run_in(ctx, name, worktree.path, down)
+        changed(f"Ran {' '.join(down)}.")
     _ = proc.output("git", "worktree", "remove", path)
     changed(f"Removed {path}.")
     return Done(f"Freed {name}.", *kept)

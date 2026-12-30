@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import assert_never, final
 
 from cli_kit import cli, proc
-from cli_kit.outcome import Done, Precondition, changed, starting
+from cli_kit.outcome import Done, Failure, Precondition, changed, starting
 from git_default_branch import default_branch
 
-from stack_worktrees import branches, context, envfile, made_for, names, settings
+from stack_worktrees import branches, context, made_for, names
+from stack_worktrees.config import Invalid
 from stack_worktrees.context import Context
 from stack_worktrees.standing import Standing
 
@@ -22,9 +23,8 @@ when it's only behind the remote's. Any other name makes a new branch, from the 
 branch, or the repository's default branch when it sets none: from the local copy, or the remote's
 when the local one is behind it. The base branch itself is never moved.
 
-The worktree's .env file starts as a copy of the main worktree's, so it has the same secrets, with
-its own URL and compose project set. Then it runs the project's up command there, to start
-the stack.
+Then it runs the up command there, which sets the worktree up and starts its stack. That's the one
+in the branch's own .config/stack-worktrees.toml, or `task setup:stack-worktree` when it sets none.
 
 Keep a worktree on its branch. For another branch, make another worktree.
 """
@@ -65,9 +65,6 @@ def new(ctx: Context, branch: str) -> Done:
     path = names.path_for(name, ctx.main)
     if path.exists():
         raise Precondition(f"{path} already exists, but isn't a worktree.", "Move it away first.")
-    main_env = ctx.main / project.env_file
-    if not main_env.is_file():
-        raise Precondition(f"No {project.env_file} in the main worktree to copy.")
     if not proc.succeeds("git", "check-ref-format", branches.local_ref(branch)):
         raise Precondition(f"{branch} isn't a valid branch name.")
     for worktree in ctx.worktrees:
@@ -75,25 +72,21 @@ def new(ctx: Context, branch: str) -> Done:
             raise Precondition(f"{branch} is already checked out in {worktree.path}.")
 
     how = _add_worktree(ctx, path, branch)
+    commands = context.commands(path)
+    if isinstance(commands, Invalid):
+        _ = proc.output("git", "-C", str(ctx.main), "worktree", "remove", str(path))
+        raise Failure(
+            f"{branch}'s settings can't be used, so {name} wasn't kept. The branch is.",
+            commands.message,
+            *commands.details,
+        )
     changed(f"Created {path}. {how}")
     made_for.record(path, branch)
+    context.run_in(ctx, name, path, commands.up)
+    changed(f"Ran {' '.join(commands.up)}.")
 
-    values = settings.values(project, name, ctx.machine.domain, path.name)
-    env = path / project.env_file
-    env.parent.mkdir(parents=True, exist_ok=True)
-    _ = env.write_text(envfile.apply(main_env.read_text(), values))
-    changed(f"Wrote {project.env_file} for {name}.")
-
-    if project.up:
-        context.run_in(path, project.up)
-        changed(f"Ran {' '.join(project.up)}.")
-
-    return Done(
-        f"Created {name}.",
-        how,
-        f"https://{names.host(name, project.name, ctx.machine.domain)}",
-        str(path),
-    )
+    url = ctx.url(name)
+    return Done(f"Created {name}.", how, *(() if url is None else (url,)), str(path))
 
 
 def _add_worktree(ctx: Context, path: Path, branch: str) -> str:

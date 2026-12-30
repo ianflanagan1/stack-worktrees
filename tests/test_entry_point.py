@@ -14,15 +14,17 @@ from stack_worktrees.commands import rm
 BIN = Path(sys.prefix) / "bin" / "stack-worktrees"
 
 SETTINGS = """\
-version = 1
+version = 2
 name = "myapp"
 max-worktrees = 2
+
+[worktree]
 env-file = "app/.env"
-up = ["sh", "-c", "echo started > up.txt"]
+up = ["sh", "-c", "echo started $STACK_WORKTREE_NAME $STACK_WORKTREE_HOST > up.txt"]
 refresh = ["sh", "-c", "echo refreshed > up.txt"]
 down = ["sh", "-c", "echo stopped"]
 
-[env]
+[worktree.env]
 COMPOSE_PROJECT_NAME = "{dir}"
 APP_URL = "https://{host}"
 """
@@ -110,15 +112,116 @@ def test_help_lists_the_commands(main: Path):
         assert f"  {command}" in result.stdout
 
 
-def test_a_project_without_its_settings_file_on_the_default_branch_is_named(main: Path):
+def without_settings(main: Path) -> None:
     _ = git(main, "rm", "--quiet", ".config/stack-worktrees.toml")
     _ = git(main, "commit", "--quiet", "--message", "Drop the settings")
+
+
+TASKFILE = """\
+version: "3"
+tasks:
+  setup:stack-worktree:
+    cmds:
+      - echo set up > up.txt
+"""
+
+
+def test_a_project_without_a_settings_file_gets_worktrees_its_own_task_sets_up(
+    main: Path, tmp_path: Path
+):
+    without_settings(main)
+    (tmp_path / "config.toml").unlink()
+    _ = (main / "Taskfile.yml").write_text(TASKFILE)
+    _ = git(main, "add", "Taskfile.yml")
+    commit(main, "Add the setup task")
+    result = launch("new", "feature", cwd=main)
+    assert result.returncode == 0, result.stderr
+    wt1 = main.parent / "my-app-wt1"
+    assert result.stdout.splitlines()[-3:] == [
+        "✅ Created wt1.",
+        "Created the new branch feature from main.",
+        str(wt1.resolve()),
+    ]
+    assert (wt1 / "up.txt").read_text() == "set up\n"
+    assert not (wt1 / "app" / ".env").exists()
+    assert launch("list", cwd=main).stdout.splitlines()[0].split()[:2] == [
+        "main",
+        str(main.resolve()),
+    ]
+
+
+def test_a_project_with_a_devbox_sets_a_worktree_up_through_it(
+    main: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    without_settings(main)
+    _ = (main / "devbox.json").write_text("{}\n")
+    _ = git(main, "add", "devbox.json")
+    commit(main, "Add devbox")
+    log = fake_devbox(tmp_path, monkeypatch, "exit 0")
+    assert launch("new", "feature", cwd=main).returncode == 0
+    wt1 = main.parent / "my-app-wt1"
+    assert log.read_text() == f"{wt1.resolve()} run -- task setup:stack-worktree\n"
+
+
+def test_configure_needs_the_project_to_name_an_env_file(main: Path):
+    without_settings(main)
     result = launch("configure", cwd=main)
     assert result.returncode == 1
-    assert result.stderr.startswith("⚠️ No .config/stack-worktrees.toml on main.\n")
+    assert result.stderr.startswith("⚠️ The project sets no env-file")
 
 
-def test_settings_are_read_as_committed_on_the_default_branch(main: Path):
+def test_a_branch_goes_by_its_own_commands_and_variables(main: Path):
+    _ = git(main, "branch", "older")
+    settings = main / ".config" / "stack-worktrees.toml"
+    _ = settings.write_text(SETTINGS.replace("APP_URL", "SITE_URL").replace("started", "renamed"))
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Rename APP_URL")
+    assert launch("new", "older", cwd=main).returncode == 0
+    wt1 = main.parent / "my-app-wt1"
+    assert (wt1 / "up.txt").read_text() == "started wt1 wt1.myapp.dev.example.com\n"
+    (wt1 / "app").mkdir()
+    _ = (wt1 / "app" / ".env").write_text("")
+    result = launch("configure", cwd=wt1)
+    assert (result.returncode, result.stderr) == (0, "")
+    text = (wt1 / "app" / ".env").read_text()
+    assert "APP_URL=https://wt1.myapp.dev.example.com" in text
+    assert "SITE_URL" not in text
+
+
+def test_a_branch_whose_settings_are_in_an_older_format_gets_no_worktree(main: Path):
+    settings = main / ".config" / "stack-worktrees.toml"
+    _ = git(main, "switch", "--quiet", "--create", "older")
+    _ = settings.write_text('version = 1\nname = "myapp"\nenv-file = "app/.env"\n')
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Older settings")
+    _ = git(main, "switch", "--quiet", "main")
+    result = launch("new", "older", cwd=main)
+    assert result.returncode == 1
+    assert "older's settings can't be used, so wt1 wasn't kept. The branch is." in result.stderr
+    assert "is version 1, which this tool doesn't read" in result.stderr
+    assert not (main.parent / "my-app-wt1").exists()
+    assert last_subject(main, "older") == "Older settings"
+
+
+def test_a_projects_task_can_copy_from_the_main_worktree(main: Path):
+    copying = 'up = ["sh", "-c", "mkdir app && cp $STACK_MAIN_WORKTREE/app/.env app/.env"]'
+    lines = [copying if line.startswith("up =") else line for line in SETTINGS.splitlines()]
+    _ = (main / ".config" / "stack-worktrees.toml").write_text("\n".join(lines))
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Copy .env")
+    result = launch("new", "feature", cwd=main)
+    assert result.returncode == 0, result.stderr
+    wt1 = main.parent / "my-app-wt1"
+    assert (wt1 / "app" / ".env").read_text() == (main / "app" / ".env").read_text()
+
+
+def test_new_says_when_there_is_no_program_to_run_the_command(main: Path):
+    settings = main / ".config" / "stack-worktrees.toml"
+    _ = settings.write_text(SETTINGS.replace('up = ["sh"', 'up = ["no-such-program"'))
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Mistype up")
+    result = launch("new", "feature", cwd=main)
+    assert result.returncode == 1
+    assert "There's no no-such-program to run" in result.stderr
+
+
+def test_the_projects_settings_are_read_as_committed_on_the_default_branch(main: Path):
     _ = git(main, "switch", "--quiet", "--create", "spike")
     settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(SETTINGS.replace("myapp", "spike"))
@@ -134,8 +237,8 @@ def test_edits_to_a_worktrees_own_copy_are_said_to_be_unused(main: Path):
     result = launch("configure", cwd=main)
     assert result.returncode == 0, result.stderr
     assert result.stderr.startswith(
-        f"Your edits to {settings.resolve()} aren't used: .config/stack-worktrees.toml on main"
-        + " is.\n"
+        f"{settings.resolve()} isn't used for name, max-worktrees and base-branch:"
+        + " .config/stack-worktrees.toml on main is.\n"
     )
     assert "APP_URL=https://main.myapp.dev.example.com" in (main / "app" / ".env").read_text()
 
@@ -153,7 +256,9 @@ def test_configure_sets_the_main_worktrees_env_for_the_main_slot(main: Path):
     assert launch("configure", cwd=main).stdout == "➖ app/.env is already set for main.\n"
 
 
-def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_worktrees_secrets(main: Path):
+def test_new_creates_a_worktree_under_the_lowest_free_name_and_runs_the_projects_command(
+    main: Path,
+):
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 0, result.stderr
     wt1 = main.parent / "my-app-wt1"
@@ -163,11 +268,7 @@ def test_new_creates_a_worktree_in_the_lowest_free_slot_with_the_main_worktrees_
         "https://wt1.myapp.dev.example.com",
         str(wt1.resolve()),
     ]
-    assert (wt1 / "app" / ".env").read_text() == (
-        "SECRET=abc\nAPP_URL=https://wt1.myapp.dev.example.com\n"
-        "\n# Set by stack-worktrees\nCOMPOSE_PROJECT_NAME=my-app-wt1\n"
-    )
-    assert (wt1 / "up.txt").read_text() == "started\n"
+    assert (wt1 / "up.txt").read_text() == "started wt1 wt1.myapp.dev.example.com\n"
     assert git(wt1, "branch", "--show-current") == "feature\n"
 
 
@@ -184,7 +285,9 @@ def test_new_starts_from_the_repositorys_default_branch_when_no_base_is_set(main
     assert git(wt1, "log", "-1", "--format=%s").strip() == "On trunk"
 
 
-def test_new_stops_before_changing_anything_when_it_cannot_tell_where_to_start(main: Path):
+def test_new_stops_before_changing_anything_when_it_cannot_tell_where_to_start(
+    main: Path,
+):
     _ = git(main, "branch", "master")
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 1
@@ -347,7 +450,10 @@ def test_a_repository_outside_the_pool_skips_the_pool_worktree_check(
 
 def test_the_main_worktree_cannot_be_removed(main: Path):
     result = launch("rm", "main", cwd=main)
-    assert (result.returncode, result.stderr) == (1, "⚠️ The main worktree can't be removed.\n")
+    assert (result.returncode, result.stderr) == (
+        1,
+        "⚠️ The main worktree can't be removed.\n",
+    )
 
 
 def test_a_worktree_outside_the_pool_is_not_configured(main: Path):
@@ -426,7 +532,10 @@ def test_new_needs_a_branch(main: Path):
 
 def test_new_refuses_a_name_git_does_not_allow(main: Path):
     result = launch("new", "a..b", cwd=main)
-    assert (result.returncode, result.stderr) == (1, "⚠️ a..b isn't a valid branch name.\n")
+    assert (result.returncode, result.stderr) == (
+        1,
+        "⚠️ a..b isn't a valid branch name.\n",
+    )
 
 
 def test_new_refuses_a_branch_another_worktree_has(main: Path):
@@ -533,7 +642,9 @@ def test_new_leaves_an_existing_branch_that_has_diverged_as_it_is(main: Path, co
     assert last_subject(main.parent / "my-app-wt1") == "Ours"
 
 
-def test_list_marks_a_worktree_switched_away_from_the_branch_it_was_made_for(main: Path):
+def test_list_marks_a_worktree_switched_away_from_the_branch_it_was_made_for(
+    main: Path,
+):
     wt1 = on_a_branch(main)
     assert "⚠️" not in launch("list", cwd=main).stdout
     _ = git(wt1, "switch", "--quiet", "--create", "other")
@@ -582,11 +693,16 @@ def removed() -> tuple[str, ...]:
 
 
 @pytest.mark.usefixtures("confirming")
-def test_removing_a_worktree_keeps_its_branch_and_counts_what_the_base_lacks(main: Path):
+def test_removing_a_worktree_keeps_its_branch_and_counts_what_the_base_lacks(
+    main: Path,
+):
     wt1 = on_a_branch(main)
     commit(wt1, "One")
     commit(wt1, "Two")
-    assert removed() == ("Freed wt1.", "Kept branch feature: 2 commits aren't on main yet.")
+    assert removed() == (
+        "Freed wt1.",
+        "Kept branch feature: 2 commits aren't on main yet.",
+    )
     assert not wt1.exists()
     assert last_subject(main, "feature") == "Two"
 
@@ -596,4 +712,7 @@ def test_removing_a_worktree_says_when_its_branch_is_all_on_the_base(main: Path)
     wt1 = on_a_branch(main)
     commit(wt1, "One")
     _ = git(main, "merge", "--quiet", "--ff-only", "feature")
-    assert removed() == ("Freed wt1.", "Kept branch feature: all its commits are on main.")
+    assert removed() == (
+        "Freed wt1.",
+        "Kept branch feature: all its commits are on main.",
+    )

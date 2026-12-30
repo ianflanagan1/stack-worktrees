@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v2.json",
+  "title": ".config/stack-worktrees.toml, version 2",
+  "description": "A project's stack worktrees, for stack-worktrees. Each worktree goes by its own copy's [worktree] table. The other settings are read only from the copy committed on the default branch, so an edit to them takes effect once it's committed there. See stack-worktrees's README.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version"
+  ],
+  "properties": {
+    "version": {
+      "description": "The version of this file's format.",
+      "const": 2
+    },
+    "name": {
+      "description": "The DNS label under the domain: <worktree>.<name>.<domain>. Leave it out for a project with no hostnames.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+    },
+    "max-worktrees": {
+      "description": "How many worktrees besides the main worktree.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 99,
+      "default": 9
+    },
+    "base-branch": {
+      "description": "The branch new branches start from, such as develop. The repository's default branch if left out.",
+      "type": "string",
+      "minLength": 1
+    },
+    "worktree": {
+      "description": "What goes with the code, so each worktree reads its own copy.",
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {
+        "env": [
+          "env-file"
+        ]
+      },
+      "properties": {
+        "env-file": {
+          "description": "The worktree's .env file, gitignored, from its root, for stack-worktrees configure to set env in.",
+          "type": "string",
+          "minLength": 1
+        },
+        "up": {
+          "$ref": "#/$defs/command",
+          "description": "Run in a new worktree, to set it up and start its stack. The task setup:stack-worktree if left out."
+        },
+        "refresh": {
+          "$ref": "#/$defs/command",
+          "description": "Run by stack-worktrees refresh, to bring a worktree's running stack up to date with its code, keeping its data."
+        },
+        "down": {
+          "$ref": "#/$defs/command",
+          "description": "Run before removing a worktree, to stop its stack and delete its data."
+        },
+        "env": {
+          "description": "Variables set in env-file. {worktree}, {host} and {dir} are filled in.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "command": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  }
+}
