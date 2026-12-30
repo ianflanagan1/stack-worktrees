@@ -1,5 +1,5 @@
-"""The branch a worktree was made for, which `stack-worktrees new` records in the worktree's own git
-directory, so that git deletes the record with the worktree."""
+"""The branch a stack worktree was made for, which `stack-worktrees new` records in its own git
+directory, so that git deletes the record with it."""
 
 from pathlib import Path
 

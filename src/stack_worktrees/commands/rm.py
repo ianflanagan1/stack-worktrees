@@ -1,4 +1,4 @@
-"""`stack-worktrees rm <name>`: stop a worktree's stack, delete its data and remove it."""
+"""`stack-worktrees rm <name>`: stop a stack worktree's stack, delete its data and remove it."""
 
 import argparse
 import subprocess
@@ -15,12 +15,12 @@ from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
 Removes a stack worktree, such as stack-worktree-3, freeing its name: runs the project's down
-command there, which stops its stack and deletes its data, then removes the worktree. The branch is
-kept, and it says how many of its commits aren't on the base branch yet. It won't remove one
-with uncommitted changes or commits on no branch, which removing it would lose. In a repository
-on the worktree pool, it won't remove one on a branch that pool worktrees are still working for,
-or when it can't tell whether any are, as removing it could strand their work. It asks you to type
-its name first.
+command there, which stops its stack and deletes its data, then removes the stack worktree. The
+branch is kept, and it says how many of its commits aren't on the base branch yet. It won't remove
+one with uncommitted changes or commits on no branch, which removing it would lose. In a repository
+on the worktree pool, it won't remove one on a branch that pool worktrees are still working for, or
+when it can't tell whether any are, as removing it could strand their work. It asks you to type its
+name first.
 """
 
 # A repository is in the worktree pool when its main worktree has one of these files.
@@ -29,7 +29,8 @@ _POOL_SETTINGS = (".config/pool-worktrees.toml", "pool-worktrees.toml")
 
 @final
 class _Arguments(argparse.Namespace):
-    """rm's one argument, the worktree's name, which argparse always gives as it's required."""
+    """rm's one argument, the stack worktree's name, which argparse always gives as it's
+    required."""
 
     name: str
 
@@ -41,21 +42,21 @@ class _Arguments(argparse.Namespace):
 def register(subparsers: cli.Subparsers) -> None:
     parser = subparsers.add_command(
         "rm",
-        "stop a worktree's stack, delete its data and remove it",
+        "stop a stack worktree's stack, delete its data and remove it",
         _DESCRIPTION,
         _Arguments,
         lambda args: rm(context.load(), args.name),
     )
-    _ = parser.add_argument("name", help="the worktree to remove, such as stack-worktree-3")
+    _ = parser.add_argument("name", help="the stack worktree to remove, such as stack-worktree-3")
 
 
 def rm(ctx: Context, name: str) -> Done | NothingToDo:
     if name == names.MAIN:
         raise Precondition("The main worktree can't be removed.")
-    if name not in {names.numbered(n) for n in range(1, ctx.project.max_worktrees + 1)}:
+    if name not in {names.numbered(n) for n in range(1, ctx.project.max_stack_worktrees + 1)}:
         raise Precondition(
             f"{name} isn't a stack worktree.",
-            f"They are stack-worktree-1 to stack-worktree-{ctx.project.max_worktrees}.",
+            f"They are stack-worktree-1 to stack-worktree-{ctx.project.max_stack_worktrees}.",
         )
     worktree = ctx.used().get(name)
     if worktree is None:
@@ -96,7 +97,8 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
 
 
 def _kept(ctx: Context, branch: str) -> str:
-    """Says the branch outlives its worktree, and how much of it is still to reach the base."""
+    """Says the branch outlives its stack worktree, and how much of it is still to reach the
+    base."""
     base = ctx.project.base_branch or default_branch(ctx.main, ask_remote=False)
     count = None if base is None else branches.not_yet_on(ctx.main, branch, base)
     match count:

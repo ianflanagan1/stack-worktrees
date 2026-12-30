@@ -16,7 +16,7 @@ BIN = Path(sys.prefix) / "bin" / "stack-worktrees"
 SETTINGS = """\
 version = 2
 name = "myapp"
-max-worktrees = 2
+max-stack-worktrees = 2
 
 [worktree]
 env-file = "app/.env"
@@ -242,13 +242,13 @@ def test_edits_to_a_worktrees_own_copy_are_said_to_be_unused(main: Path):
     result = launch("configure", cwd=main)
     assert result.returncode == 0, result.stderr
     assert result.stderr.startswith(
-        f"{settings.resolve()} isn't used for name, max-worktrees and base-branch:"
+        f"{settings.resolve()} isn't used for name, max-stack-worktrees and base-branch:"
         + " .config/stack-worktrees.toml on main is.\n"
     )
     assert "APP_URL=https://main.myapp.dev.example.com" in (main / "app" / ".env").read_text()
 
 
-def test_configure_sets_the_main_worktrees_env_for_the_main_slot(main: Path):
+def test_configure_sets_the_main_worktrees_env_for_the_name_main(main: Path):
     result = launch("configure", cwd=main)
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith(
@@ -302,7 +302,7 @@ def test_new_stops_before_changing_anything_when_it_cannot_tell_where_to_start(
     assert not (main.parent / "my-app-stack-worktree-1").exists()
 
 
-def test_list_shows_each_slot_in_use(main: Path):
+def test_list_shows_the_main_worktree_and_each_stack_worktree(main: Path):
     _ = launch("new", "feature", cwd=main)
     result = launch("list", cwd=main)
     assert result.returncode == 0, result.stderr
@@ -326,7 +326,7 @@ def test_list_lines_up_its_columns(main: Path):
     assert main_row.index(str(main.resolve())) == stack_row.index(str(main.resolve()))
 
 
-def test_new_stops_when_every_slot_is_in_use(main: Path):
+def test_new_stops_when_every_stack_worktree_is_in_use(main: Path):
     _ = launch("new", "one", cwd=main)
     _ = launch("new", "two", cwd=main)
     result = launch("new", "three", cwd=main)
@@ -334,7 +334,7 @@ def test_new_stops_when_every_slot_is_in_use(main: Path):
     assert result.stderr.startswith("⚠️ All 2 stack worktrees are in use.\n")
 
 
-def test_removing_a_free_slot_has_nothing_to_do(main: Path):
+def test_removing_a_stack_worktree_not_in_use_has_nothing_to_do(main: Path):
     result = launch("rm", "stack-worktree-1", cwd=main)
     assert (result.returncode, result.stdout) == (0, "➖ stack-worktree-1 isn't in use.\n")
 
@@ -483,13 +483,13 @@ def test_a_worktree_outside_the_pool_is_not_configured(main: Path):
     result = launch("configure", cwd=elsewhere)
     assert (result.returncode, result.stderr) == (
         1,
-        f"⚠️ {elsewhere.resolve()} isn't a stack worktree.\n"
-        + "Stack worktrees are the main worktree and its siblings"
+        f"⚠️ {elsewhere.resolve()} isn't the main worktree or a stack worktree.\n"
+        + f"The main worktree is {main.resolve()}. Stack worktrees are its siblings"
         + " my-app-stack-worktree-1 to my-app-stack-worktree-2.\n",
     )
 
 
-def test_configure_sets_a_numbered_siblings_env_for_its_own_slot(main: Path):
+def test_configure_sets_a_stack_worktrees_env_for_its_own_name(main: Path):
     worktree = main.parent / "my-app-stack-worktree-2"
     _ = git(main, "worktree", "add", "--quiet", "--detach", str(worktree))
     (worktree / "app").mkdir()
@@ -580,7 +580,9 @@ def test_new_checks_out_an_existing_branch(main: Path):
 def test_new_starts_from_the_base_the_project_sets(main: Path):
     settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(
-        SETTINGS.replace("max-worktrees = 2", 'max-worktrees = 2\nbase-branch = "develop"')
+        SETTINGS.replace(
+            "max-stack-worktrees = 2", 'max-stack-worktrees = 2\nbase-branch = "develop"'
+        )
     )
     _ = git(main, "commit", "--quiet", "--all", "--message", "Branch from develop")
     _ = git(main, "switch", "--quiet", "--create", "develop")

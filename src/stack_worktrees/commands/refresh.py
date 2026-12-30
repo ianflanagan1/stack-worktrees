@@ -1,4 +1,5 @@
-"""`stack-worktrees refresh`: bring this worktree's stack up to date with its code."""
+"""`stack-worktrees refresh`: bring the stack of this main or stack worktree up to date with its
+code."""
 
 import argparse
 from typing import final
@@ -10,10 +11,10 @@ from stack_worktrees import context
 from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
-Runs the project's refresh command in this worktree, which brings its running stack up to date with
-its code: whatever the project needs after new commits, such as installing dependencies, rebuilding
-images and running migrations. Run it after commits land on the worktree's branch, before testing
-them in the app. It keeps the stack's data.
+Runs the project's refresh command in this main or stack worktree, which brings its running stack
+up to date with its code: whatever the project needs after new commits, such as installing
+dependencies, rebuilding images and running migrations. Run it after commits land on the worktree's
+branch, before testing them in the app. It keeps the stack's data.
 """
 
 
@@ -25,7 +26,7 @@ class _Arguments(argparse.Namespace):
 def register(subparsers: cli.Subparsers) -> None:
     _ = subparsers.add_command(
         "refresh",
-        "bring this worktree's stack up to date with its code",
+        "bring the stack of this main or stack worktree up to date with its code",
         _DESCRIPTION,
         _Arguments,
         lambda _: refresh(context.load()),
@@ -35,7 +36,9 @@ def register(subparsers: cli.Subparsers) -> None:
 def refresh(ctx: Context) -> Done:
     name = ctx.name_of(ctx.here)
     if name is None:
-        raise Precondition(f"{ctx.here} isn't a stack worktree, so it has no stack.")
+        raise Precondition(
+            f"{ctx.here} isn't the main worktree or a stack worktree, so it has no stack."
+        )
     command = context.commands_here(ctx.here).refresh
     if not command:
         raise Precondition(

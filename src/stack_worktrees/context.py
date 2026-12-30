@@ -37,14 +37,15 @@ class Context:
     worktrees: list[Worktree]
 
     def name_of(self, path: Path) -> str | None:
-        return names.name_of(path, self.main, self.project.max_worktrees)
+        return names.name_of(path, self.main, self.project.max_stack_worktrees)
 
     def used(self) -> dict[str, Worktree]:
         """Each name in use, with its worktree."""
         return {name: w for w in self.worktrees if (name := self.name_of(w.path)) is not None}
 
     def host(self, name: str) -> str | None:
-        """The hostname of the worktree called name, or None when the project has none."""
+        """The hostname of the main or stack worktree called name, or None when the project has
+        none."""
         if self.project.name is None or self.domain is None:
             return None
         return names.host(name, self.project.name, self.domain)
@@ -67,9 +68,9 @@ def load() -> Context:
 
 
 def _project(here: Path) -> Project:
-    """The project's settings as committed on the default branch, which every new worktree starts
-    from, so every worktree goes by the same names. The defaults when it has no file. Says so on
-    stderr when this worktree's own copy sets them otherwise, as it isn't used for them."""
+    """The project's settings as committed on the default branch, which every new stack
+    worktree starts from, so they all go by the same names. The defaults when it has no file. Says
+    so on stderr when this worktree's own copy sets them otherwise, as it isn't used for them."""
     settings = repo_settings.read(Source.LOCAL_DEFAULT_BRANCH, here, config.FILE, Version)
     match settings:
         case Settings():
@@ -85,7 +86,7 @@ def _project(here: Path) -> Project:
         own = repo_settings.read_file(settings.ignored, Version)
         if isinstance(own, Settings) and config.project(own.table) != project:
             print(
-                f"{own.where} isn't used for name, max-worktrees and base-branch:"
+                f"{own.where} isn't used for name, max-stack-worktrees and base-branch:"
                 + f" {settings.where} is.",
                 file=sys.stderr,
             )
@@ -151,9 +152,10 @@ def _toml(path: Path, missing: str, *details: str) -> Mapping[str, object]:
 
 
 def run_in(ctx: Context, name: str, directory: Path, command: tuple[str, ...]) -> None:
-    """Runs a project's command in the worktree called name, with its output shown and these set:
+    """Runs a project's command in the main or stack worktree called name, with its output shown
+    and these set:
 
-        STACK_WORKTREE_NAME   its name, such as stack-worktree-1
+        STACK_WORKTREE_NAME   its name: main, or stack-worktree-1, say
         STACK_WORKTREE_PATH   its directory
         STACK_WORKTREE_HOST   its hostname, empty when the project has none
         STACK_MAIN_WORKTREE   the main worktree's directory, to copy files from

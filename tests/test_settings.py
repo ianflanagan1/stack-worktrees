@@ -18,7 +18,7 @@ COMMANDS = Commands(
 )
 
 
-def test_each_value_fills_in_the_slot_its_host_and_its_directory():
+def test_each_value_fills_in_the_name_its_host_and_its_directory():
     assert values(
         COMMANDS,
         "stack-worktree-3",

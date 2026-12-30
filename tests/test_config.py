@@ -27,7 +27,7 @@ WORKTREE = {
 
 
 def test_a_project_is_read_from_its_settings():
-    assert project(PROJECT) == Project(name="myapp", max_worktrees=9, base_branch=None)
+    assert project(PROJECT) == Project(name="myapp", max_stack_worktrees=9, base_branch=None)
 
 
 def test_a_worktrees_commands_are_read_from_its_own_table():
@@ -40,17 +40,17 @@ def test_a_worktrees_commands_are_read_from_its_own_table():
     )
 
 
-def test_a_project_may_set_its_max_worktrees_and_base_branch():
+def test_a_project_may_set_its_max_stack_worktrees_and_base_branch():
     table: dict[str, object] = {
         "name": "myapp",
-        "max-worktrees": 3,
+        "max-stack-worktrees": 3,
         "base-branch": "trunk",
     }
-    assert project(table) == Project(name="myapp", max_worktrees=3, base_branch="trunk")
+    assert project(table) == Project(name="myapp", max_stack_worktrees=3, base_branch="trunk")
 
 
 def test_every_setting_may_be_left_out():
-    assert project({}) == Project(name=None, max_worktrees=9, base_branch=None)
+    assert project({}) == Project(name=None, max_stack_worktrees=9, base_branch=None)
     assert commands({}) == Commands(env_file=None, env={}, up=(), refresh=(), down=())
 
 
@@ -70,9 +70,9 @@ def test_a_worktrees_settings_must_be_a_table():
     assert commands({"worktree": "app"}) == Invalid("worktree must be a table.")
 
 
-def test_max_worktrees_must_be_between_1_and_99():
+def test_max_stack_worktrees_must_be_between_1_and_99():
     for count in (0, 100, "9", True):
-        read = project(PROJECT | {"max-worktrees": count})
+        read = project(PROJECT | {"max-stack-worktrees": count})
         assert isinstance(read, Invalid), count
 
 

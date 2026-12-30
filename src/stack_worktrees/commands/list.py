@@ -1,4 +1,4 @@
-"""`stack-worktrees list`: list the stack worktrees in use."""
+"""`stack-worktrees list`: list the main worktree and the stack worktrees in use."""
 
 import argparse
 from typing import final
@@ -11,9 +11,9 @@ from stack_worktrees.context import Context
 from stack_worktrees.worktrees import Worktree
 
 _DESCRIPTION = """\
-Lists the project's stack worktrees, with each one's URL, directory and what it has checked out,
-then its other worktrees, such as the pool's. One switched away from the branch it was made for is
-marked ⚠️.
+Lists the project's main worktree and stack worktrees, with each one's URL, directory and what it
+has checked out, then its other worktrees, such as the pool's. A stack worktree switched away from
+the branch it was made for is marked ⚠️.
 """
 
 
@@ -25,7 +25,7 @@ class _Arguments(argparse.Namespace):
 def register(subparsers: cli.Subparsers) -> None:
     _ = subparsers.add_command(
         "list",
-        "list the stack worktrees in use",
+        "list the main worktree and the stack worktrees in use",
         _DESCRIPTION,
         _Arguments,
         lambda _: list_worktrees(context.load()),
@@ -36,7 +36,7 @@ def list_worktrees(ctx: Context) -> NothingToDo:
     used = ctx.used()
     order = [
         names.MAIN,
-        *(names.numbered(n) for n in range(1, ctx.project.max_worktrees + 1)),
+        *(names.numbered(n) for n in range(1, ctx.project.max_stack_worktrees + 1)),
     ]
     rows = [(name, ctx.url(name) or "", used[name]) for name in order if name in used]
     name_width = max(len(name) for name, _, _ in rows)
@@ -50,7 +50,9 @@ def list_worktrees(ctx: Context) -> NothingToDo:
         for worktree in others:
             print(f"  {worktree.path}  {_checked_out(worktree)}")
     print()
-    return NothingToDo(f"{len(used) - 1} of {ctx.project.max_worktrees} stack worktrees in use.")
+    return NothingToDo(
+        f"{len(used) - 1} of {ctx.project.max_stack_worktrees} stack worktrees in use."
+    )
 
 
 def _checked_out(worktree: Worktree) -> str:

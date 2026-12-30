@@ -1,5 +1,5 @@
-"""`stack-worktrees new <branch>`: create a worktree for a branch in the lowest free name and start
-its stack."""
+"""`stack-worktrees new <branch>`: create a stack worktree for a branch in the lowest free name and
+start its stack."""
 
 import argparse
 import sys
@@ -16,7 +16,7 @@ from stack_worktrees.context import Context
 from stack_worktrees.standing import Standing
 
 _DESCRIPTION = """\
-Creates a worktree for a branch in the lowest free name, beside the main worktree as
+Creates a stack worktree for a branch in the lowest free name, beside the main worktree as
 <main>-stack-worktree-<n>.
 
 It fetches first. A branch that exists, here or on the remote, is checked out, and fast-forwarded
@@ -24,10 +24,11 @@ when it's only behind the remote's. Any other name makes a new branch, from the 
 branch, or the repository's default branch when it sets none: from the local copy, or the remote's
 when the local one is behind it. The base branch itself is never moved.
 
-Then it runs the up command there, which sets the worktree up and starts its stack. That's the one
-in the branch's own .config/stack-worktrees.toml, or `task setup:stack-worktree` when it sets none.
+Then it runs the up command there, which sets the stack worktree up and starts its stack. That's
+the one in the branch's own .config/stack-worktrees.toml, or `task setup:stack-worktree` when it
+sets none.
 
-Keep a worktree on its branch. For another branch, make another worktree.
+Keep a stack worktree on its branch. For another branch, make another stack worktree.
 """
 
 
@@ -45,7 +46,7 @@ class _Arguments(argparse.Namespace):
 def register(subparsers: cli.Subparsers) -> None:
     parser = subparsers.add_command(
         "new",
-        "create a worktree for a branch and start its stack",
+        "create a stack worktree for a branch and start its stack",
         _DESCRIPTION,
         _Arguments,
         lambda args: new(context.load(), args.branch),
@@ -56,10 +57,10 @@ def register(subparsers: cli.Subparsers) -> None:
 def new(ctx: Context, branch: str) -> Done:
     project = ctx.project
     used = ctx.used()
-    name = names.lowest_free(set(used) | {names.MAIN}, project.max_worktrees)
+    name = names.lowest_free(set(used) | {names.MAIN}, project.max_stack_worktrees)
     if name is None:
         raise Precondition(
-            f"All {project.max_worktrees} stack worktrees are in use.",
+            f"All {project.max_stack_worktrees} stack worktrees are in use.",
             *(f"{s}  {w.path}" for s, w in sorted(used.items()) if s != names.MAIN),
             "Remove one with `stack-worktrees rm <name>`.",
         )
@@ -91,7 +92,8 @@ def new(ctx: Context, branch: str) -> Done:
 
 
 def _add_worktree(ctx: Context, path: Path, branch: str) -> str:
-    """Creates the worktree on branch, and says whether the branch is new, and where it starts."""
+    """Creates the stack worktree on branch, and says whether the branch is new, and where it
+    starts."""
     remote = branches.remote_of(ctx.main)
     fetched = remote is not None and _fetch(ctx.main, remote)
     standing = branches.standing(ctx.main, branch, remote, fetched=fetched)
@@ -125,7 +127,7 @@ def _start(ctx: Context, remote: str | None, *, fetched: bool) -> tuple[str, str
     base = ctx.project.base_branch or default_branch(ctx.main, ask_remote=True)
     if base is None:
         raise Precondition(
-            "Can't tell which branch to start the worktree from.",
+            "Can't tell which branch to start the stack worktree from.",
             "Set base-branch in .config/stack-worktrees.toml, or the repository's default"
             + " branch with: git config default-branch.name <branch>",
         )

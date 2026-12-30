@@ -2,8 +2,8 @@
 and this machine's, in the tool's config.toml. Each is read from a parsed TOML table into a value,
 or an Invalid saying what's wrong.
 
-The file's [worktree] table goes with the code, whose tasks and variables it names, so each worktree
-goes by its own copy. The rest is the project's, which every worktree must agree on."""
+The file's [worktree] table goes with the code, whose tasks and variables it names, so each main or
+stack worktree goes by its own copy. The rest is the project's, which they all must agree on."""
 
 import re
 import string
@@ -18,9 +18,9 @@ import msgspec
 FILE = ".config/stack-worktrees.toml"
 PLACEHOLDERS = ("worktree", "host", "dir")
 LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
-_MOST_WORKTREES = 99
+_MOST_STACK_WORKTREES = 99
 _WORKTREE = "worktree"
-_PROJECT_KEYS = {"name", "max-worktrees", "base-branch", _WORKTREE}
+_PROJECT_KEYS = {"name", "max-stack-worktrees", "base-branch", _WORKTREE}
 _WORKTREE_KEYS = {"env-file", "env", "up", "refresh", "down"}
 
 
@@ -44,24 +44,30 @@ class Version(IntEnum):
 @final
 @dataclass(frozen=True)
 class Project:
-    """What every worktree of the project goes by."""
+    """What the project's main worktree and stack worktrees all go by."""
 
     name: str | None  # the DNS label in <worktree>.<name>.<domain>; None for no hostnames
-    max_worktrees: int  # how many worktrees besides the main worktree
-    base_branch: str | None  # the branch a new worktree starts from; None for the default branch
+    max_stack_worktrees: int  # how many stack worktrees it may have
+    base_branch: (
+        str | None
+    )  # the branch a new stack worktree starts from; None for the default branch
 
 
 @final
 @dataclass(frozen=True)
 class Commands:
-    """What to run in one worktree, and what to set in its .env file. A command is () when it's not
-    set."""
+    """What to run in one main or stack worktree, and what to set in its .env file. A command is ()
+    when it's not set."""
 
     env_file: Path | None  # relative to the worktree; None when configure has nothing to set
     env: dict[str, str]  # variables to set in env_file, with {worktree}, {host} and {dir}
-    up: tuple[str, ...]  # run in a new worktree, to set it up and start its stack
-    refresh: tuple[str, ...]  # run in a worktree, to bring its stack up to date with its code
-    down: tuple[str, ...]  # run before removing a worktree, to stop its stack and delete its data
+    up: tuple[str, ...]  # run in a new stack worktree, to set it up and start its stack
+    refresh: tuple[
+        str, ...
+    ]  # run in a main or stack worktree, to bring its stack up to date with its code
+    down: tuple[
+        str, ...
+    ]  # run before removing a stack worktree, to stop its stack and delete its data
 
 
 @final
@@ -80,13 +86,18 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
             "name must be a DNS label.",
             "Lowercase letters, digits and inner hyphens, at most 63 characters.",
         )
-    max_worktrees = table.get("max-worktrees", 9)
-    if type(max_worktrees) is not int or not 1 <= max_worktrees <= _MOST_WORKTREES:
-        return Invalid(f"max-worktrees must be a whole number from 1 to {_MOST_WORKTREES}.")
+    max_stack_worktrees = table.get("max-stack-worktrees", 9)
+    if (
+        type(max_stack_worktrees) is not int
+        or not 1 <= max_stack_worktrees <= _MOST_STACK_WORKTREES
+    ):
+        return Invalid(
+            f"max-stack-worktrees must be a whole number from 1 to {_MOST_STACK_WORKTREES}."
+        )
     base_branch = table.get("base-branch")
     if base_branch is not None and (not isinstance(base_branch, str) or not base_branch):
         return Invalid("base-branch must name a branch.")
-    return Project(name, max_worktrees, base_branch)
+    return Project(name, max_stack_worktrees, base_branch)
 
 
 def commands(settings: Mapping[str, object]) -> Commands | Invalid:

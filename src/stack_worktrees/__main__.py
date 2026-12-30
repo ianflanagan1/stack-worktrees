@@ -1,5 +1,5 @@
-"""`stack-worktrees <command> ...`: each branch of a project in a worktree with its own
-HTTPS hostname and stack. With no command, `stack-worktrees list`."""
+"""`stack-worktrees <command> ...`: each branch of a project in a stack worktree, with
+an HTTPS hostname and stack of its own. With no command, `stack-worktrees list`."""
 
 import sys
 
@@ -14,8 +14,8 @@ def main() -> int:
     status."""
     return cli.run(
         "stack-worktrees",
-        "Gives each branch you work on a git worktree with its own HTTPS hostname, .env file and"
-        + " stack.",
+        "Gives each branch you work on a stack worktree: a git worktree with its own HTTPS"
+        + " hostname, .env file and stack.",
         [list_command, new, refresh, rm, configure],
         sys.argv[1:] or ["list"],
     )
