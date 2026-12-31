@@ -80,15 +80,10 @@ def _project(here: Path) -> Project:
             raise Precondition(settings.message, *settings.details)
         case _:
             assert_never(settings)
-    project = _valid(
-        config.project(config.upgraded(settings.version, settings.table)), settings.where
-    )
+    project = _valid(config.project(settings.table), settings.where)
     if settings.ignored is not None:
         own = repo_settings.read_file(settings.ignored, Version)
-        if (
-            isinstance(own, Settings)
-            and config.project(config.upgraded(own.version, own.table)) != project
-        ):
+        if isinstance(own, Settings) and config.project(own.table) != project:
             print(
                 f"{own.where} isn't used for hostname-label, max-stack-worktrees and base-branch:"
                 + f" {settings.where} is.",
@@ -103,7 +98,7 @@ def commands(worktree: Path) -> Commands | Invalid:
     settings = repo_settings.read_directory(worktree, config.FILE, Version)
     match settings:
         case Settings():
-            read = config.commands(config.upgraded(settings.version, settings.table))
+            read = config.commands(settings.table)
         case Missing():
             return Invalid(f"No {settings.where}.", _ADD_SETTINGS)
         case repo_settings.Invalid():

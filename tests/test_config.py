@@ -9,11 +9,9 @@ from stack_worktrees.config import (
     Invalid,
     Machine,
     Project,
-    Version,
     commands,
     machine,
     project,
-    upgraded,
 )
 
 ROOT = Path(__file__).parent.parent
@@ -82,23 +80,6 @@ def test_a_setting_left_out_is_named():
     assert commands(PROJECT | {"commands": only_up}) == Invalid(
         "on-refresh-command, on-remove-command must be set: every setting is required."
     )
-
-
-def test_version_4_is_read_by_the_names_its_settings_have_now():
-    old_commands = {
-        "up": ["task", "setup"],
-        "refresh": ["task", "refresh"],
-        "down": ["task", "down:delete"],
-    }
-    old: dict[str, object] = {
-        "name": "myapp",
-        "max-stack-worktrees": 9,
-        "base-branch": "main",
-        "worktree": WORKTREE,
-        "commands": old_commands,
-    }
-    assert upgraded(Version.V4, old) == PROJECT
-    assert upgraded(Version.V5, PROJECT) == PROJECT
 
 
 def test_the_base_branch_must_name_a_branch():
