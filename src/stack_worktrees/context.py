@@ -45,9 +45,9 @@ class Context:
     def host(self, name: str) -> str | None:
         """The hostname of the main or stack worktree called name, or None when the project has
         none."""
-        if self.project.name is None or self.domain is None:
+        if self.project.hostname_label is None or self.domain is None:
             return None
-        return names.host(name, self.project.name, self.domain)
+        return names.host(name, self.project.hostname_label, self.domain)
 
     def url(self, name: str) -> str | None:
         host = self.host(name)
@@ -62,7 +62,7 @@ def load() -> Context:
     main = worktrees[0].path.resolve()  # git always lists the main worktree first
     worktrees = [Worktree(w.path.resolve(), w.head, w.branch) for w in worktrees]
     project = _project(here)
-    domain = None if project.name is None else _machine().domain
+    domain = None if project.hostname_label is None else _machine().domain
     return Context(main, here, project, domain, worktrees)
 
 
@@ -80,12 +80,17 @@ def _project(here: Path) -> Project:
             raise Precondition(settings.message, *settings.details)
         case _:
             assert_never(settings)
-    project = _valid(config.project(settings.table), settings.where)
+    project = _valid(
+        config.project(config.upgraded(settings.version, settings.table)), settings.where
+    )
     if settings.ignored is not None:
         own = repo_settings.read_file(settings.ignored, Version)
-        if isinstance(own, Settings) and config.project(own.table) != project:
+        if (
+            isinstance(own, Settings)
+            and config.project(config.upgraded(own.version, own.table)) != project
+        ):
             print(
-                f"{own.where} isn't used for name, max-stack-worktrees and base-branch:"
+                f"{own.where} isn't used for hostname-label, max-stack-worktrees and base-branch:"
                 + f" {settings.where} is.",
                 file=sys.stderr,
             )
@@ -98,7 +103,7 @@ def commands(worktree: Path) -> Commands | Invalid:
     settings = repo_settings.read_directory(worktree, config.FILE, Version)
     match settings:
         case Settings():
-            read = config.commands(settings.table)
+            read = config.commands(config.upgraded(settings.version, settings.table))
         case Missing():
             return Invalid(f"No {settings.where}.", _ADD_SETTINGS)
         case repo_settings.Invalid():

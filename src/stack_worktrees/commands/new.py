@@ -23,8 +23,8 @@ when it's only behind the remote's. Any other name makes a new branch, from the 
 branch, or the repository's default branch when it sets none: from the local copy, or the remote's
 when the local one is behind it. The base branch itself is never moved.
 
-Then it runs the up command there, which sets the stack worktree up and starts its stack. That's
-the one in the branch's own .config/stack-worktrees.toml, which must set one.
+Then it runs the on-create-command there, which sets the stack worktree up and starts its stack.
+That's the one in the branch's own .config/stack-worktrees.toml, which must set one.
 
 Keep a stack worktree on its branch. For another branch, make another stack worktree.
 """
@@ -82,8 +82,8 @@ def new(ctx: Context, branch: str) -> Done:
         )
     changed(f"Created {path}. {how}")
     made_for.record(path, branch)
-    context.run_in(ctx, name, path, commands.up)
-    changed(f"Ran {' '.join(commands.up)}.")
+    context.run_in(ctx, name, path, commands.on_create)
+    changed(f"Ran {' '.join(commands.on_create)}.")
 
     url = ctx.url(name)
     return Done(f"Created {name}.", how, *(() if url is None else (url,)), str(path))
@@ -91,11 +91,11 @@ def new(ctx: Context, branch: str) -> Done:
 
 def _with_up(commands: Commands | Invalid) -> Commands | Invalid:
     """The commands, or an Invalid when they don't say how to set a new stack worktree up."""
-    if isinstance(commands, Invalid) or commands.up:
+    if isinstance(commands, Invalid) or commands.on_create:
         return commands
     return Invalid(
-        "They set no up command, which sets a new stack worktree up.",
-        "Set up under [commands] in .config/stack-worktrees.toml.",
+        "They set no on-create-command, which sets a new stack worktree up.",
+        "Set on-create-command under [commands] in .config/stack-worktrees.toml.",
     )
 
 

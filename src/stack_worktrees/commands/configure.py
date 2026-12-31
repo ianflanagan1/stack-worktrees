@@ -13,7 +13,7 @@ from stack_worktrees.context import Context
 _DESCRIPTION = """\
 Sets the variables in the .env file of this main or stack worktree for its name: its URL, its
 compose project and whatever else its .config/stack-worktrees.toml lists. Every other line is kept.
-Run it once in the main worktree. For a new stack worktree, what the project's up command
+Run it once in the main worktree. For a new stack worktree, what the project's on-create-command
 runs does it, once it has made the file.
 
 The name is the worktree's own: the main worktree is main, and a sibling named

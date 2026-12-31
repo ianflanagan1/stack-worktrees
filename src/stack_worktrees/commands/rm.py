@@ -82,7 +82,7 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
     in_pool = any((ctx.main / settings).is_file() for settings in _POOL_SETTINGS)
     if worktree.branch is not None and in_pool:
         _refuse_while_pool_worktrees_work_for(worktree.branch, worktree.path, name)
-    down = context.commands_here(worktree.path).down
+    down = context.commands_here(worktree.path).on_remove
     if ask(f"This stops {name}'s stack and deletes its data. Type {name} to remove it: ") != name:
         raise Precondition("Not confirmed, so nothing was removed.")
 

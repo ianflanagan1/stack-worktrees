@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
-from typing import final
+from typing import assert_never, final
 
 import msgspec
 
@@ -25,10 +25,16 @@ LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 _MOST_STACK_WORKTREES = 99
 _WORKTREE = "worktree"
 _COMMANDS = "commands"
-_PROJECT_KEYS = ("name", "max-stack-worktrees", "base-branch", _WORKTREE, _COMMANDS)
+_PROJECT_KEYS = ("hostname-label", "max-stack-worktrees", "base-branch", _WORKTREE, _COMMANDS)
 _WORKTREE_KEYS = ("env-file", "env")
-_COMMANDS_KEYS = ("up", "refresh", "down")
+_COMMANDS_KEYS = ("on-create-command", "on-refresh-command", "on-remove-command")
 _TABLES = {_WORKTREE: _WORKTREE_KEYS, _COMMANDS: _COMMANDS_KEYS}
+_V4_NAMES = {
+    "name": "hostname-label",
+    "up": "on-create-command",
+    "refresh": "on-refresh-command",
+    "down": "on-remove-command",
+}
 
 
 @final
@@ -46,6 +52,7 @@ class Version(IntEnum):
     """The versions of stack-worktrees.toml's format stack-worktrees reads."""
 
     V4 = 4
+    V5 = 5
 
 
 @final
@@ -53,7 +60,7 @@ class Version(IntEnum):
 class Project:
     """What the project's main worktree and stack worktrees all go by."""
 
-    name: str | None  # the DNS label in <worktree>.<name>.<domain>; None for no hostnames
+    hostname_label: str | None  # the DNS label in <worktree>.<name>.<domain>; None for no hostnames
     max_stack_worktrees: int  # how many stack worktrees it may have
     base_branch: str  # the branch a new stack worktree starts from
 
@@ -66,11 +73,11 @@ class Commands:
 
     env_file: Path | None  # relative to the worktree; None when configure has nothing to set
     env: dict[str, str]  # variables to set in env_file, with {worktree}, {host} and {dir}
-    up: tuple[str, ...]  # run in a new stack worktree, to set it up and start its stack
-    refresh: tuple[
+    on_create: tuple[str, ...]  # run in a new stack worktree, to set it up and start its stack
+    on_refresh: tuple[
         str, ...
     ]  # run in a main or stack worktree, to bring its stack up to date with its code
-    down: tuple[
+    on_remove: tuple[
         str, ...
     ]  # run before removing a stack worktree, to stop its stack and delete its data
 
@@ -81,15 +88,35 @@ class Machine:
     domain: str  # dev names go under it, such as dev.example.com
 
 
+def upgraded(version: Version, table: Mapping[str, object]) -> Mapping[str, object]:
+    """The settings of a file in the given version, by the names they have in version 5."""
+    match version:
+        case Version.V4:
+            commands_table = table.get(_COMMANDS)
+            renamed = _renamed(table)
+            if isinstance(commands_table, dict):
+                own = msgspec.convert(commands_table, type=dict[str, object])
+                renamed[_COMMANDS] = _renamed(own)
+            return renamed
+        case Version.V5:
+            return table
+        case _:
+            assert_never(version)
+
+
+def _renamed(table: Mapping[str, object]) -> dict[str, object]:
+    return {_V4_NAMES.get(key, key): value for key, value in table.items()}
+
+
 def project(table: Mapping[str, object]) -> Project | Invalid:
-    """A project from the settings in version 4 of its file, those of [worktree] and
+    """A project from the settings in version 5 of its file, those of [worktree] and
     [commands] aside."""
     if wrong := _wrong_keys(table, _PROJECT_KEYS):
         return wrong
-    name = table["name"]
-    if not isinstance(name, str) or (name and not re.fullmatch(LABEL, name)):
+    label = table["hostname-label"]
+    if not isinstance(label, str) or (label and not re.fullmatch(LABEL, label)):
         return Invalid(
-            'name must be a DNS label, or "" for no hostnames.',
+            'hostname-label must be a DNS label, or "" for no hostnames.',
             "Lowercase letters, digits and inner hyphens, at most 63 characters.",
         )
     max_stack_worktrees = table["max-stack-worktrees"]
@@ -103,11 +130,11 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
     base_branch = table["base-branch"]
     if not isinstance(base_branch, str) or not base_branch:
         return Invalid("base-branch must name a branch.")
-    return Project(name or None, max_stack_worktrees, base_branch)
+    return Project(label or None, max_stack_worktrees, base_branch)
 
 
 def commands(settings: Mapping[str, object]) -> Commands | Invalid:
-    """A worktree's commands from the settings in version 4 of its file, those outside [worktree]
+    """A worktree's commands from the settings in version 5 of its file, those outside [worktree]
     and [commands] aside."""
     table = _table(settings, _WORKTREE)
     if isinstance(table, Invalid):
@@ -136,17 +163,17 @@ def commands(settings: Mapping[str, object]) -> Commands | Invalid:
                 "Use {worktree}, {host} or {dir}.",
             )
 
-    up = _command("up", commands_table["up"])
-    if isinstance(up, Invalid):
-        return up
-    refresh = _command("refresh", commands_table["refresh"])
-    if isinstance(refresh, Invalid):
-        return refresh
-    down = _command("down", commands_table["down"])
-    if isinstance(down, Invalid):
-        return down
+    on_create = _command("on-create-command", commands_table["on-create-command"])
+    if isinstance(on_create, Invalid):
+        return on_create
+    on_refresh = _command("on-refresh-command", commands_table["on-refresh-command"])
+    if isinstance(on_refresh, Invalid):
+        return on_refresh
+    on_remove = _command("on-remove-command", commands_table["on-remove-command"])
+    if isinstance(on_remove, Invalid):
+        return on_remove
 
-    return Commands(Path(env_file) if env_file else None, env, up, refresh, down)
+    return Commands(Path(env_file) if env_file else None, env, on_create, on_refresh, on_remove)
 
 
 def _table(settings: Mapping[str, object], name: str) -> Mapping[str, object] | Invalid:

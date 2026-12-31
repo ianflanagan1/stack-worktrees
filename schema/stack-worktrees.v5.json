@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v4.json",
-  "title": ".config/stack-worktrees.toml, version 4",
+  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v5.json",
+  "title": ".config/stack-worktrees.toml, version 5",
   "description": "A project's stack worktrees, for stack-worktrees. The main worktree and each stack worktree go by their own copy's [worktree] and [commands] tables. The other settings are read only from the copy committed on the default branch, so an edit to them takes effect once it's committed there. See stack-worktrees's README.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "version",
-    "name",
+    "hostname-label",
     "max-stack-worktrees",
     "base-branch",
     "worktree",
@@ -16,10 +16,10 @@
   "properties": {
     "version": {
       "description": "The version of this file's format.",
-      "const": 4
+      "const": 5
     },
-    "name": {
-      "description": "The DNS label under the domain: <worktree>.<name>.<domain>. \"\" for a project with no hostnames.",
+    "hostname-label": {
+      "description": "The DNS label under the domain: <worktree>.<hostname-label>.<domain>. \"\" for a project with no hostnames.",
       "type": "string",
       "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)?$"
     },
@@ -75,23 +75,23 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "up": {
+        "on-create-command": {
           "$ref": "#/$defs/command",
           "description": "Run in a new stack worktree, to set it up and start its stack. stack-worktrees new needs it."
         },
-        "refresh": {
+        "on-refresh-command": {
           "$ref": "#/$defs/command",
           "description": "Run by stack-worktrees refresh, to bring the running stack of a main or stack worktree up to date with its code, keeping its data."
         },
-        "down": {
+        "on-remove-command": {
           "$ref": "#/$defs/command",
           "description": "Run before removing a stack worktree, to stop its stack and delete its data."
         }
       },
       "required": [
-        "up",
-        "refresh",
-        "down"
+        "on-create-command",
+        "on-refresh-command",
+        "on-remove-command"
       ]
     }
   },

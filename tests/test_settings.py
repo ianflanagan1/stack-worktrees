@@ -12,9 +12,9 @@ COMMANDS = Commands(
         "NAME": "{worktree}",
         "SECURE": "true",
     },
-    up=(),
-    refresh=(),
-    down=(),
+    on_create=(),
+    on_refresh=(),
+    on_remove=(),
 )
 
 
@@ -35,5 +35,5 @@ def test_each_value_fills_in_the_name_its_host_and_its_directory():
 
 def test_a_value_that_uses_the_host_needs_the_project_to_have_hostnames():
     assert values(COMMANDS, "stack-worktree-3", None, "my-app-stack-worktree-3") == Invalid(
-        "env.APP_URL uses {host}, but the project sets no name."
+        "env.APP_URL uses {host}, but the project sets no hostname-label."
     )

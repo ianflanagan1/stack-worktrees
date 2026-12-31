@@ -31,9 +31,9 @@ The main worktree is `main`; stack worktrees take `stack-worktree-1` to `stack-w
 | Command | Does |
 |---|---|
 | `stack-worktrees` or `stack-worktrees list` | Lists the main worktree and the stack worktrees, with each one's URL, directory and what it has checked out, marking a stack worktree switched away from the branch it was made for |
-| `stack-worktrees new <branch>` | Creates a stack worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-stack-worktree-<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Then runs the project's `up` command there, which sets it up (see [Setting a stack worktree up](#setting-a-stack-worktree-up)) |
-| `stack-worktrees refresh` | Runs the project's `refresh` command in this main or stack worktree, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
-| `stack-worktrees rm <name>` | Runs the project's `down` command in that stack worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type its name |
+| `stack-worktrees new <branch>` | Creates a stack worktree for a branch, existing or new, in the lowest free name, beside the main worktree as `<main>-stack-worktree-<n>` (see [Which branch, and from where](#which-branch-and-from-where)). Then runs the project's `on-create-command` there, which sets it up (see [Setting a stack worktree up](#setting-a-stack-worktree-up)) |
+| `stack-worktrees refresh` | Runs the project's `on-refresh-command` in this main or stack worktree, to bring its running stack up to date with its code after commits land on its branch, keeping its data |
+| `stack-worktrees rm <name>` | Runs the project's `on-remove-command` in that stack worktree, then removes it, freeing its name. Keeps the branch, and says how many of its commits aren't on the base branch yet. Refuses one with uncommitted changes or commits on no branch, or, in a repository in the worktree pool, one on a branch that pool worktrees are still working for (by `task pool:in-use`), and asks you to type its name |
 | `stack-worktrees configure` | Sets the `.env` of this main or stack worktree for its name: `main` in the main worktree, `stack-worktree-<n>` in a sibling named `<main>-stack-worktree-<n>`. Run it once in the main worktree; a new stack worktree's setup task runs it. Needs the project to set `env-file`. Refuses a worktree laid out any other way |
 
 ## One branch, one stack worktree
@@ -72,15 +72,15 @@ Where `main` is what's in production and features branch from `develop`, set `ba
 
 ## Setting a stack worktree up
 
-What a new stack worktree needs is the project's choice, made in its own task, which the `up` command in its settings runs. `new` needs that command, so a project with no hostnames or containers has a settings file too, with only `version` and `up`.
+What a new stack worktree needs is the project's choice, made in its own task, which the `on-create-command` in its settings runs. `new` needs that command, so a project with no hostnames or containers has a settings file too, with every other setting saying none.
 
-These variables are set for `up`, `refresh` and `down`:
+These variables are set for each command:
 
 | Variable | Holds |
 |---|---|
-| `STACK_WORKTREE_NAME` | The worktree's name: `stack-worktree-1`, say, or `main` when `refresh` runs in the main worktree |
+| `STACK_WORKTREE_NAME` | The worktree's name: `stack-worktree-1`, say, or `main` when `on-refresh-command` runs in the main worktree |
 | `STACK_WORKTREE_PATH` | Its directory |
-| `STACK_WORKTREE_HOST` | Its hostname, empty when the project sets no `name` |
+| `STACK_WORKTREE_HOST` | Its hostname, empty when the project sets no `hostname-label` |
 | `STACK_MAIN_WORKTREE` | The main worktree's directory, to copy gitignored files from |
 
 A project whose app reads a `.env` copies the main worktree's, for its secrets, then has `configure` set the values that differ:
@@ -95,30 +95,33 @@ setup:stack-worktree:
 
 ## Configuring a project
 
-A project with more to say does so in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. Every setting is required, so the file shows all that applies: a project without one says so, with `""` for `name` or `env-file`, `[]` for a command and `env = {}` for the variables:
+A project with more to say does so in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. Every setting is required, so the file shows all that applies: a project without one says so, with `""` for `hostname-label` or `env-file`, `[]` for a command and `env = {}` for the variables:
 
 ```toml
-#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v4.json
-version = 4                       # the version of this file's format: see schema/
-name = "myapp"                    # the DNS label: <worktree>.myapp.<domain>; "" for no hostnames
-max-stack-worktrees = 9           # how many stack worktrees; the main worktree isn't one
-base-branch = "main"              # the branch new branches start from
+#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v5.json
+version = 5
+hostname-label = "myapp"  # <worktree>.myapp.<domain>
+max-stack-worktrees = 9   # the main worktree isn't one
+base-branch = "main"
 
-[commands]                        # each a program and its arguments
-up = ["task", "setup:stack-worktree", "up:detach"]   # run in a new stack worktree (needed by stack-worktrees new)
-refresh = ["task", "up:detach"]   # run by stack-worktrees refresh, to update a running stack to the code beside it
-down = ["task", "down:delete"]    # run before removing one, to stop its stack and delete its data
+# Each command is a program and its arguments.
+[commands]
+on-create-command = ["task", "setup:stack-worktree", "up:detach"]
+on-refresh-command = ["task", "up:detach"]
+on-remove-command = ["task", "down:delete"]
 
 [worktree]
-env-file = "app/.env"             # the .env, gitignored, for stack-worktrees configure
+env-file = "app/.env"
 
-[worktree.env]                    # set in env-file; {worktree}, {host} and {dir} are filled in
+[worktree.env]
 COMPOSE_PROJECT_NAME = "{dir}"
 COMPOSE_FILE = "compose.yaml:compose.local-https-proxy.yaml"
 APP_URL = "https://{host}"
 ```
 
-`{worktree}` is `main` or `stack-worktree-<n>`, `{host}` is `<worktree>.<name>.<domain>`, and `{dir}` is the worktree directory's name. Every other line of the `.env` file is kept as it is.
+`on-create-command` runs in a new stack worktree, `on-refresh-command` when `stack-worktrees refresh` does, and `on-remove-command` before a stack worktree is removed.
+
+`stack-worktrees configure` sets the `[worktree.env]` variables in `env-file`, a gitignored `.env`. `{worktree}` is `main` or `stack-worktree-<n>`, `{host}` is `<worktree>.<hostname-label>.<domain>`, and `{dir}` is the worktree directory's name. Every other line of the `.env` file is kept as it is.
 
 The settings say what to run and when, and the project's own tasks say what that does, so keep shell logic out of them. A project that runs its tasks another way names that program instead.
 
@@ -128,7 +131,7 @@ Give each one's compose project its own name, as `COMPOSE_PROJECT_NAME = "{dir}"
 
 | Settings | Read from | Why |
 |---|---|---|
-| `name`, `max-stack-worktrees`, `base-branch` | the copy committed on the default branch | the main worktree and every stack worktree must go by the same names |
+| `hostname-label`, `max-stack-worktrees`, `base-branch` | the copy committed on the default branch | the main worktree and every stack worktree must go by the same names |
 | `[worktree]`, `[commands]` | the main or stack worktree's own copy | they name tasks and variables of the code beside them, so a branch that renames one takes its setting along |
 
 An edit to the first three takes effect once it's committed on the default branch; until then, stack-worktrees says on stderr that your copy isn't used for them. A branch from before a change to the file's format gets no stack worktree: bring it up to date with the base branch first.
@@ -140,7 +143,7 @@ cd ~/projects/cli/stack-worktrees
 devbox run -- task setup   # turns on the git pre-commit hook, builds .venv, creates config.toml, links stack-worktrees into ~/.local/bin, then direnv allow
 ```
 
-Then set `domain` in `config.toml`: the domain every project's dev names go under, such as `dev.example.com`. Only projects that set a `name` need it.
+Then set `domain` in `config.toml`: the domain every project's dev names go under, such as `dev.example.com`. Only projects that set a `hostname-label` need it.
 
 ## Development
 
