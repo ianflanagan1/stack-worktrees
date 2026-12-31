@@ -8,7 +8,6 @@ from typing import assert_never, final
 
 from cli_kit import cli, proc
 from cli_kit.outcome import Done, Failure, Precondition, changed, starting
-from git_default_branch import default_branch
 
 from stack_worktrees import branches, context, made_for, names
 from stack_worktrees.config import Commands, Invalid
@@ -133,13 +132,7 @@ def _add_worktree(ctx: Context, path: Path, branch: str) -> str:
 
 def _start(ctx: Context, remote: str | None, *, fetched: bool) -> tuple[str, str]:
     """The ref a new branch starts from, and its name for a person."""
-    base = ctx.project.base_branch or default_branch(ctx.main, ask_remote=True)
-    if base is None:
-        raise Precondition(
-            "Can't tell which branch to start the stack worktree from.",
-            "Set base-branch in .config/stack-worktrees.toml, or the repository's default"
-            + " branch with: git config default-branch.name <branch>",
-        )
+    base = ctx.project.base_branch
     standing = branches.standing(ctx.main, base, remote, fetched=fetched)
     match standing:
         case Standing.ONLY_LOCAL | Standing.LEVEL | Standing.AHEAD:

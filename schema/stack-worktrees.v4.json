@@ -1,32 +1,36 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v3.json",
-  "title": ".config/stack-worktrees.toml, version 3",
+  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v4.json",
+  "title": ".config/stack-worktrees.toml, version 4",
   "description": "A project's stack worktrees, for stack-worktrees. The main worktree and each stack worktree go by their own copy's [worktree] and [commands] tables. The other settings are read only from the copy committed on the default branch, so an edit to them takes effect once it's committed there. See stack-worktrees's README.",
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "version"
+    "version",
+    "name",
+    "max-stack-worktrees",
+    "base-branch",
+    "worktree",
+    "commands"
   ],
   "properties": {
     "version": {
       "description": "The version of this file's format.",
-      "const": 3
+      "const": 4
     },
     "name": {
-      "description": "The DNS label under the domain: <worktree>.<name>.<domain>. Leave it out for a project with no hostnames.",
+      "description": "The DNS label under the domain: <worktree>.<name>.<domain>. \"\" for a project with no hostnames.",
       "type": "string",
-      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
+      "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)?$"
     },
     "max-stack-worktrees": {
       "description": "How many stack worktrees the project may have. The main worktree isn't one.",
       "type": "integer",
       "minimum": 1,
-      "maximum": 99,
-      "default": 9
+      "maximum": 99
     },
     "base-branch": {
-      "description": "The branch new branches start from, such as develop. The repository's default branch if left out.",
+      "description": "The branch new branches start from, such as main or develop.",
       "type": "string",
       "minLength": 1
     },
@@ -34,29 +38,40 @@
       "description": "A main or stack worktree's .env file, for stack-worktrees configure. It goes with the code, so each worktree reads its own copy.",
       "type": "object",
       "additionalProperties": false,
-      "dependentRequired": {
-        "env": [
-          "env-file"
-        ]
-      },
       "properties": {
         "env-file": {
-          "description": "The worktree's .env file, gitignored, from its root, for stack-worktrees configure to set env in.",
-          "type": "string",
-          "minLength": 1
+          "description": "The worktree's .env file, gitignored, from its root, for stack-worktrees configure to set env in. \"\" for none.",
+          "type": "string"
         },
         "env": {
-          "description": "Variables set in env-file. {worktree}, {host} and {dir} are filled in.",
+          "description": "Variables set in env-file. {worktree}, {host} and {dir} are filled in. {} for none.",
           "type": "object",
           "additionalProperties": {
             "type": "string"
-          },
-          "default": {}
+          }
+        }
+      },
+      "required": [
+        "env-file",
+        "env"
+      ],
+      "if": {
+        "properties": {
+          "env-file": {
+            "const": ""
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "env": {
+            "maxProperties": 0
+          }
         }
       }
     },
     "commands": {
-      "description": "What stack-worktrees runs in a main or stack worktree, each a program and its arguments. They go with the code, so each worktree reads its own copy.",
+      "description": "What stack-worktrees runs in a main or stack worktree, each a program and its arguments. They go with the code, so each worktree reads its own copy. [] for none.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -72,7 +87,12 @@
           "$ref": "#/$defs/command",
           "description": "Run before removing a stack worktree, to stop its stack and delete its data."
         }
-      }
+      },
+      "required": [
+        "up",
+        "refresh",
+        "down"
+      ]
     }
   },
   "$defs": {
@@ -80,8 +100,7 @@
       "type": "array",
       "items": {
         "type": "string"
-      },
-      "minItems": 1
+      }
     }
   }
 }

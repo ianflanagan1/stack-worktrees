@@ -14,9 +14,10 @@ from stack_worktrees.commands import rm
 BIN = Path(sys.prefix) / "bin" / "stack-worktrees"
 
 SETTINGS = """\
-version = 3
+version = 4
 name = "myapp"
 max-stack-worktrees = 2
+base-branch = "main"
 
 [commands]
 up = ["sh", "-c", "echo started $STACK_WORKTREE_NAME $STACK_WORKTREE_HOST > up.txt"]
@@ -29,6 +30,22 @@ env-file = "app/.env"
 [worktree.env]
 COMPOSE_PROJECT_NAME = "{dir}"
 APP_URL = "https://{host}"
+"""
+
+NO_HOSTNAMES = """\
+version = 4
+name = ""
+max-stack-worktrees = 9
+base-branch = "main"
+
+[commands]
+up = ["sh", "-c", "echo set up > up.txt"]
+refresh = []
+down = []
+
+[worktree]
+env-file = ""
+env = {}
 """
 
 
@@ -119,8 +136,22 @@ def without_settings(main: Path) -> None:
     _ = git(main, "commit", "--quiet", "--message", "Drop the settings")
 
 
-def test_a_branch_without_an_up_command_gets_no_worktree(main: Path):
+def set_settings(main: Path, settings: str) -> None:
+    _ = (main / ".config" / "stack-worktrees.toml").write_text(settings)
+    _ = git(main, "commit", "--quiet", "--all", "--message", "Change the settings")
+
+
+def test_a_project_without_settings_is_told_to_add_them(main: Path):
     without_settings(main)
+    result = launch("list", cwd=main)
+    assert result.returncode == 1
+    assert "No .config/stack-worktrees.toml" in result.stderr
+    assert "Add one, as stack-worktrees's README shows." in result.stderr
+
+
+def test_a_branch_without_an_up_command_gets_no_worktree(main: Path):
+    kept = [line for line in SETTINGS.splitlines() if not line.startswith("up =")]
+    set_settings(main, "\n".join(kept).replace("[commands]", "[commands]\nup = []"))
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 1
     assert "They set no up command" in result.stderr
@@ -129,10 +160,7 @@ def test_a_branch_without_an_up_command_gets_no_worktree(main: Path):
 
 def test_a_project_without_hostnames_needs_only_an_up_command(main: Path, tmp_path: Path):
     (tmp_path / "config.toml").unlink()
-    settings = main / ".config" / "stack-worktrees.toml"
-    _ = settings.write_text('version = 3\n[commands]\nup = ["sh", "-c", "echo set up > up.txt"]\n')
-    _ = git(main, "add", ".config")
-    commit(main, "Drop the hostnames")
+    set_settings(main, NO_HOSTNAMES)
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 0, result.stderr
     worktree = main.parent / "my-app-stack-worktree-1"
@@ -150,7 +178,7 @@ def test_a_project_without_hostnames_needs_only_an_up_command(main: Path, tmp_pa
 
 
 def test_configure_needs_the_project_to_name_an_env_file(main: Path):
-    without_settings(main)
+    set_settings(main, NO_HOSTNAMES)
     result = launch("configure", cwd=main)
     assert result.returncode == 1
     assert result.stderr.startswith("⚠️ The project sets no env-file")
@@ -265,17 +293,11 @@ def test_new_creates_a_worktree_under_the_lowest_free_name_and_runs_the_projects
     assert git(worktree, "branch", "--show-current") == "feature\n"
 
 
-def test_new_starts_from_the_repositorys_default_branch_when_no_base_is_set(main: Path):
-    _ = git(main, "branch", "--move", "main", "trunk")
-    _ = git(main, "config", "default-branch.name", "trunk")
-    _ = git(main, "commit", "--quiet", "--allow-empty", "--message", "On trunk")
-    _ = git(main, "checkout", "--quiet", "-b", "spike")
-    _ = git(main, "commit", "--quiet", "--allow-empty", "--message", "On spike")
+def test_new_stops_when_the_base_the_project_sets_does_not_exist(main: Path):
+    set_settings(main, SETTINGS.replace('base-branch = "main"', 'base-branch = "trunk"'))
     result = launch("new", "feature", cwd=main)
-    assert result.returncode == 0, result.stderr
-    assert "Created the new branch feature from trunk.\n" in result.stdout
-    worktree = main.parent / "my-app-stack-worktree-1"
-    assert git(worktree, "log", "-1", "--format=%s").strip() == "On trunk"
+    assert result.returncode == 1
+    assert "There's no branch trunk to start from." in result.stderr
 
 
 def test_new_stops_before_changing_anything_when_it_cannot_tell_where_to_start(
@@ -565,11 +587,7 @@ def test_new_checks_out_an_existing_branch(main: Path):
 
 def test_new_starts_from_the_base_the_project_sets(main: Path):
     settings = main / ".config" / "stack-worktrees.toml"
-    _ = settings.write_text(
-        SETTINGS.replace(
-            "max-stack-worktrees = 2", 'max-stack-worktrees = 2\nbase-branch = "develop"'
-        )
-    )
+    _ = settings.write_text(SETTINGS.replace('base-branch = "main"', 'base-branch = "develop"'))
     _ = git(main, "commit", "--quiet", "--all", "--message", "Branch from develop")
     _ = git(main, "switch", "--quiet", "--create", "develop")
     commit(main, "On develop")
@@ -677,7 +695,9 @@ def test_refresh_runs_the_projects_command_in_the_worktree_it_is_run_in(main: Pa
 def test_refresh_needs_the_project_to_set_a_command(main: Path):
     settings = main / ".config" / "stack-worktrees.toml"
     kept = [line for line in SETTINGS.splitlines() if not line.startswith("refresh")]
-    _ = settings.write_text("\n".join(kept))
+    _ = settings.write_text(
+        "\n".join([*kept, ""]).replace("[commands]", "[commands]\nrefresh = []")
+    )
     _ = git(main, "commit", "--quiet", "--all", "--message", "Drop refresh")
     result = launch("refresh", cwd=main)
     assert result.returncode == 1

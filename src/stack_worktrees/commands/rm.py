@@ -8,7 +8,6 @@ from typing import final
 from cli_kit import cli, proc
 from cli_kit.outcome import Done, NothingToDo, Precondition, changed
 from cli_kit.terminal import ask
-from git_default_branch import default_branch
 
 from stack_worktrees import branches, context, names
 from stack_worktrees.context import Context
@@ -99,8 +98,8 @@ def rm(ctx: Context, name: str) -> Done | NothingToDo:
 def _kept(ctx: Context, branch: str) -> str:
     """Says the branch outlives its stack worktree, and how much of it is still to reach the
     base."""
-    base = ctx.project.base_branch or default_branch(ctx.main, ask_remote=False)
-    count = None if base is None else branches.not_yet_on(ctx.main, branch, base)
+    base = ctx.project.base_branch
+    count = branches.not_yet_on(ctx.main, branch, base)
     match count:
         case None:
             return f"Kept branch {branch}."

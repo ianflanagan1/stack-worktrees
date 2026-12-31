@@ -15,8 +15,7 @@ from stack_worktrees.config import (
 )
 
 ROOT = Path(__file__).parent.parent
-SCHEMA = ROOT / "schema" / "stack-worktrees.v3.json"
-PROJECT = {"name": "myapp"}
+SCHEMA = ROOT / "schema" / "stack-worktrees.v4.json"
 WORKTREE = {
     "env-file": "app/.env",
     "env": {"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
@@ -26,14 +25,21 @@ COMMANDS = {
     "refresh": ["task", "refresh"],
     "down": ["task", "down:delete"],
 }
+PROJECT: dict[str, object] = {
+    "name": "myapp",
+    "max-stack-worktrees": 9,
+    "base-branch": "main",
+    "worktree": WORKTREE,
+    "commands": COMMANDS,
+}
 
 
 def test_a_project_is_read_from_its_settings():
-    assert project(PROJECT) == Project(name="myapp", max_stack_worktrees=9, base_branch=None)
+    assert project(PROJECT) == Project(name="myapp", max_stack_worktrees=9, base_branch="main")
 
 
 def test_a_worktrees_variables_and_commands_are_read_from_their_tables():
-    assert commands(PROJECT | {"worktree": WORKTREE, "commands": COMMANDS}) == Commands(
+    assert commands(PROJECT) == Commands(
         env_file=Path("app/.env"),
         env={"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
         up=("task", "setup"),
@@ -42,35 +48,54 @@ def test_a_worktrees_variables_and_commands_are_read_from_their_tables():
     )
 
 
-def test_a_project_may_set_its_max_stack_worktrees_and_base_branch():
-    table: dict[str, object] = {
-        "name": "myapp",
-        "max-stack-worktrees": 3,
-        "base-branch": "trunk",
-    }
-    assert project(table) == Project(name="myapp", max_stack_worktrees=3, base_branch="trunk")
+def test_a_project_without_hostnames_variables_or_commands_says_so():
+    no_commands: dict[str, list[str]] = {"up": [], "refresh": [], "down": []}
+    no_env: dict[str, str] = {}
+    no_worktree: dict[str, object] = {"env-file": "", "env": no_env}
+    table = PROJECT | {"name": "", "worktree": no_worktree, "commands": no_commands}
+    assert project(table) == Project(name=None, max_stack_worktrees=9, base_branch="main")
+    assert commands(table) == Commands(env_file=None, env={}, up=(), refresh=(), down=())
 
 
-def test_every_setting_may_be_left_out():
-    assert project({}) == Project(name=None, max_stack_worktrees=9, base_branch=None)
-    assert commands({}) == Commands(env_file=None, env={}, up=(), refresh=(), down=())
+def test_a_setting_left_out_is_named():
+    for key in ("name", "max-stack-worktrees", "base-branch", "worktree", "commands"):
+        left_out = {k: v for k, v in PROJECT.items() if k != key}
+        assert project(left_out) == Invalid(f"{key} must be set: every setting is required.")
+    for table in ("worktree", "commands"):
+        left_out = {k: v for k, v in PROJECT.items() if k != table}
+        assert commands(left_out) == Invalid(f"There's no [{table}] table.")
+    empty: dict[str, object] = {}
+    assert commands(PROJECT | {"worktree": empty}) == Invalid(
+        "env-file, env must be set: every setting is required."
+    )
+    only_up: dict[str, list[str]] = {"up": []}
+    assert commands(PROJECT | {"commands": only_up}) == Invalid(
+        "refresh, down must be set: every setting is required."
+    )
+
+
+def test_the_base_branch_must_name_a_branch():
+    for branch in ("", 3):
+        assert project(PROJECT | {"base-branch": branch}) == Invalid(
+            "base-branch must name a branch."
+        )
 
 
 def test_a_project_name_must_be_a_dns_label():
-    for name in ("My App", "my_app", "-app", "app-", "", "a" * 64):
+    for name in ("My App", "my_app", "-app", "app-", "a" * 64):
         read = project(PROJECT | {"name": name})
         assert isinstance(read, Invalid), name
 
 
 def test_variables_need_a_file_to_be_set_in():
-    assert commands({"worktree": {"env": {"A": "b"}}}) == Invalid(
+    assert commands(PROJECT | {"worktree": {"env-file": "", "env": {"A": "b"}}}) == Invalid(
         "env needs env-file, which names the file to set its variables in."
     )
 
 
 def test_a_worktrees_settings_must_be_a_table():
-    assert commands({"worktree": "app"}) == Invalid("worktree must be a table.")
-    assert commands({"commands": ["task"]}) == Invalid("commands must be a table.")
+    assert commands(PROJECT | {"worktree": "app"}) == Invalid("worktree must be a table.")
+    assert commands(PROJECT | {"commands": ["task"]}) == Invalid("commands must be a table.")
 
 
 def test_max_stack_worktrees_must_be_between_1_and_99():
@@ -80,7 +105,7 @@ def test_max_stack_worktrees_must_be_between_1_and_99():
 
 
 def test_an_env_value_may_only_use_known_placeholders():
-    table = {"worktree": WORKTREE | {"env": {"A": "{hots}"}}}
+    table = PROJECT | {"worktree": WORKTREE | {"env": {"A": "{hots}"}}}
     assert commands(table) == Invalid(
         "env.A uses an unknown placeholder: {hots}.",
         "Use {worktree}, {host} or {dir}.",
@@ -88,8 +113,8 @@ def test_an_env_value_may_only_use_known_placeholders():
 
 
 def test_commands_must_be_lists_of_strings():
-    for up in ("task setup", [1], []):
-        read = commands({"commands": COMMANDS | {"up": up}})
+    for up in ("task setup", [1]):
+        read = commands(PROJECT | {"commands": COMMANDS | {"up": up}})
         assert isinstance(read, Invalid), up
 
 
@@ -136,7 +161,7 @@ def test_a_worktrees_setting_outside_its_table_is_said_to_belong_there():
     assert project(PROJECT | {"up": ["task", "setup"]}) == Invalid(
         "up belongs in the [commands] table."
     )
-    assert commands({"worktree": WORKTREE | {"up": ["task", "setup"]}}) == Invalid(
+    assert commands(PROJECT | {"worktree": WORKTREE | {"up": ["task", "setup"]}}) == Invalid(
         "up belongs in the [commands] table."
     )
     assert project(PROJECT | {"env-file": ".env"}) == Invalid(

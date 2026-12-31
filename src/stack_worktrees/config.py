@@ -2,6 +2,9 @@
 and this machine's, in the tool's config.toml. Each is read from a parsed TOML table into a value,
 or an Invalid saying what's wrong.
 
+Every setting is required, so a file shows all that applies: "" says there's no name or .env file,
+[] no command and {} no variables.
+
 The file's [worktree] and [commands] tables go with the code, whose variables and tasks they name,
 so each main or stack worktree goes by its own copy. The rest is the project's, which they all must
 agree on."""
@@ -22,9 +25,9 @@ LABEL = r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?"
 _MOST_STACK_WORKTREES = 99
 _WORKTREE = "worktree"
 _COMMANDS = "commands"
-_PROJECT_KEYS = {"name", "max-stack-worktrees", "base-branch", _WORKTREE, _COMMANDS}
-_WORKTREE_KEYS = {"env-file", "env"}
-_COMMANDS_KEYS = {"up", "refresh", "down"}
+_PROJECT_KEYS = ("name", "max-stack-worktrees", "base-branch", _WORKTREE, _COMMANDS)
+_WORKTREE_KEYS = ("env-file", "env")
+_COMMANDS_KEYS = ("up", "refresh", "down")
 _TABLES = {_WORKTREE: _WORKTREE_KEYS, _COMMANDS: _COMMANDS_KEYS}
 
 
@@ -42,7 +45,7 @@ class Invalid:
 class Version(IntEnum):
     """The versions of stack-worktrees.toml's format stack-worktrees reads."""
 
-    V3 = 3
+    V4 = 4
 
 
 @final
@@ -52,16 +55,14 @@ class Project:
 
     name: str | None  # the DNS label in <worktree>.<name>.<domain>; None for no hostnames
     max_stack_worktrees: int  # how many stack worktrees it may have
-    base_branch: (
-        str | None
-    )  # the branch a new stack worktree starts from; None for the default branch
+    base_branch: str  # the branch a new stack worktree starts from
 
 
 @final
 @dataclass(frozen=True)
 class Commands:
     """What to run in one main or stack worktree, and what to set in its .env file. A command is ()
-    when it's not set."""
+    when there's none."""
 
     env_file: Path | None  # relative to the worktree; None when configure has nothing to set
     env: dict[str, str]  # variables to set in env_file, with {worktree}, {host} and {dir}
@@ -81,17 +82,17 @@ class Machine:
 
 
 def project(table: Mapping[str, object]) -> Project | Invalid:
-    """A project from the settings in version 3 of its file, those of [worktree] and
+    """A project from the settings in version 4 of its file, those of [worktree] and
     [commands] aside."""
-    if unknown := _unknown_key(table, _PROJECT_KEYS):
-        return unknown
-    name = table.get("name")
-    if name is not None and (not isinstance(name, str) or not re.fullmatch(LABEL, name)):
+    if wrong := _wrong_keys(table, _PROJECT_KEYS):
+        return wrong
+    name = table["name"]
+    if not isinstance(name, str) or (name and not re.fullmatch(LABEL, name)):
         return Invalid(
-            "name must be a DNS label.",
+            'name must be a DNS label, or "" for no hostnames.',
             "Lowercase letters, digits and inner hyphens, at most 63 characters.",
         )
-    max_stack_worktrees = table.get("max-stack-worktrees", 9)
+    max_stack_worktrees = table["max-stack-worktrees"]
     if (
         type(max_stack_worktrees) is not int
         or not 1 <= max_stack_worktrees <= _MOST_STACK_WORKTREES
@@ -99,14 +100,14 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
         return Invalid(
             f"max-stack-worktrees must be a whole number from 1 to {_MOST_STACK_WORKTREES}."
         )
-    base_branch = table.get("base-branch")
-    if base_branch is not None and (not isinstance(base_branch, str) or not base_branch):
+    base_branch = table["base-branch"]
+    if not isinstance(base_branch, str) or not base_branch:
         return Invalid("base-branch must name a branch.")
-    return Project(name, max_stack_worktrees, base_branch)
+    return Project(name or None, max_stack_worktrees, base_branch)
 
 
 def commands(settings: Mapping[str, object]) -> Commands | Invalid:
-    """A worktree's commands from the settings in version 3 of its file, those outside [worktree]
+    """A worktree's commands from the settings in version 4 of its file, those outside [worktree]
     and [commands] aside."""
     table = _table(settings, _WORKTREE)
     if isinstance(table, Invalid):
@@ -114,14 +115,14 @@ def commands(settings: Mapping[str, object]) -> Commands | Invalid:
     commands_table = _table(settings, _COMMANDS)
     if isinstance(commands_table, Invalid):
         return commands_table
-    env_file = table.get("env-file")
-    if env_file is not None and (not isinstance(env_file, str) or not env_file):
-        return Invalid("env-file must name the worktree's .env file.")
+    env_file = table["env-file"]
+    if not isinstance(env_file, str):
+        return Invalid('env-file must name the worktree\'s .env file, or be "" for none.')
     try:
-        env = msgspec.convert(table.get("env", {}), type=dict[str, str])
+        env = msgspec.convert(table["env"], type=dict[str, str])
     except msgspec.ValidationError:
         return Invalid("env must be a table of strings.")
-    if env and env_file is None:
+    if env and not env_file:
         return Invalid("env needs env-file, which names the file to set its variables in.")
     for key, value in env.items():
         unknown = [
@@ -135,32 +136,39 @@ def commands(settings: Mapping[str, object]) -> Commands | Invalid:
                 "Use {worktree}, {host} or {dir}.",
             )
 
-    up = _command("up", commands_table.get("up"))
+    up = _command("up", commands_table["up"])
     if isinstance(up, Invalid):
         return up
-    refresh = _command("refresh", commands_table.get("refresh"))
+    refresh = _command("refresh", commands_table["refresh"])
     if isinstance(refresh, Invalid):
         return refresh
-    down = _command("down", commands_table.get("down"))
+    down = _command("down", commands_table["down"])
     if isinstance(down, Invalid):
         return down
 
-    return Commands(None if env_file is None else Path(env_file), env, up, refresh, down)
+    return Commands(Path(env_file) if env_file else None, env, up, refresh, down)
 
 
 def _table(settings: Mapping[str, object], name: str) -> Mapping[str, object] | Invalid:
-    """The table called name, empty when it's left out."""
+    """The table called name, which sets each of its keys."""
+    if name not in settings:
+        return Invalid(f"There's no [{name}] table.")
     try:
-        table = msgspec.convert(settings.get(name, {}), type=dict[str, object])
+        table = msgspec.convert(settings[name], type=dict[str, object])
     except msgspec.ValidationError:
         return Invalid(f"{name} must be a table.")
-    return _unknown_key(table, _TABLES[name]) or table
+    return _wrong_keys(table, _TABLES[name]) or table
 
 
-def _unknown_key(table: Mapping[str, object], keys: set[str]) -> Invalid | None:
-    unknown = sorted(set(table) - keys)
+def _wrong_keys(table: Mapping[str, object], keys: tuple[str, ...]) -> Invalid | None:
+    """What's wrong with the keys table sets: one that isn't a setting, or one left out, as each
+    is required. None when it sets them all."""
+    unknown = sorted(set(table) - set(keys))
     if not unknown:
-        return None
+        missing = [key for key in keys if key not in table]
+        if not missing:
+            return None
+        return Invalid(f"{', '.join(missing)} must be set: every setting is required.")
     for name, own_keys in _TABLES.items():
         if unknown[0] in own_keys:
             return Invalid(f"{unknown[0]} belongs in the [{name}] table.")
@@ -168,16 +176,11 @@ def _unknown_key(table: Mapping[str, object], keys: set[str]) -> Invalid | None:
 
 
 def _command(key: str, setting: object) -> tuple[str, ...] | Invalid:
-    """The command a setting gives: none when it's left out, otherwise a non-empty list of
-    strings."""
-    if setting is None:
-        return ()
-    invalid = Invalid(f"{key} must be a command as a list of strings.")
+    """The command a setting gives, a program and its arguments: () when it's [], for none."""
     try:
-        command = msgspec.convert(setting, type=tuple[str, ...])
+        return msgspec.convert(setting, type=tuple[str, ...])
     except msgspec.ValidationError:
-        return invalid
-    return command or invalid
+        return Invalid(f"{key} must be a command as a list of strings, or [] for none.")
 
 
 def machine(config: Mapping[str, object]) -> Machine | Invalid:

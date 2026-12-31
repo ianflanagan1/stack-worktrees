@@ -59,7 +59,7 @@ For another branch, open another stack worktree rather than switching this one. 
 | is checked out in another worktree | refuses, naming the worktree |
 | doesn't exist | creates it from the base branch |
 
-The base branch is the project's `base-branch`, or the repository's default branch (see [git-default-branch](../git-default-branch)). It's never moved:
+The base branch is the project's `base-branch`. It's never moved:
 
 | The local base branch | A new branch starts from |
 |---|---|
@@ -95,14 +95,14 @@ setup:stack-worktree:
 
 ## Configuring a project
 
-A project with more to say does so in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. Every setting is optional:
+A project with more to say does so in `.config/stack-worktrees.toml`, committed in its repository, as [repo-settings](../repo-settings) describes. Every setting is required, so the file shows all that applies: a project without one says so, with `""` for `name` or `env-file`, `[]` for a command and `env = {}` for the variables:
 
 ```toml
-#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v3.json
-version = 3                       # the version of this file's format: see schema/
-name = "myapp"                    # the DNS label: <worktree>.myapp.<domain> (default: no hostnames)
-max-stack-worktrees = 9           # how many stack worktrees; the main worktree isn't one (default 9)
-base-branch = "main"              # the branch new branches start from (default: the repository's default branch)
+#:schema https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v4.json
+version = 4                       # the version of this file's format: see schema/
+name = "myapp"                    # the DNS label: <worktree>.myapp.<domain>; "" for no hostnames
+max-stack-worktrees = 9           # how many stack worktrees; the main worktree isn't one
+base-branch = "main"              # the branch new branches start from
 
 [commands]                        # each a program and its arguments
 up = ["task", "setup:stack-worktree", "up:detach"]   # run in a new stack worktree (needed by stack-worktrees new)

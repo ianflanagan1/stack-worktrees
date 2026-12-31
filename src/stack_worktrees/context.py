@@ -23,6 +23,8 @@ from stack_worktrees.worktrees import Worktree, parse
 # its own. STACK_WORKTREES_CONFIG names another file.
 CONFIG = Path(os.environ.get("STACK_WORKTREES_CONFIG") or Path(sys.prefix).parent / "config.toml")
 
+_ADD_SETTINGS = "Add one, as stack-worktrees's README shows."
+
 
 @final
 @dataclass(frozen=True)
@@ -66,14 +68,14 @@ def load() -> Context:
 
 def _project(here: Path) -> Project:
     """The project's settings as committed on the default branch, which every new stack
-    worktree starts from, so they all go by the same names. The defaults when it has no file. Says
-    so on stderr when this worktree's own copy sets them otherwise, as it isn't used for them."""
+    worktree starts from, so they all go by the same names. Says so on
+    stderr when this worktree's own copy sets them otherwise, as it isn't used for them."""
     settings = repo_settings.read(Source.LOCAL_DEFAULT_BRANCH, here, config.FILE, Version)
     match settings:
         case Settings():
             pass
         case Missing():
-            return _valid(config.project({}), settings.where)
+            raise Precondition(f"No {settings.where}.", _ADD_SETTINGS)
         case Unlocatable() | repo_settings.Invalid():
             raise Precondition(settings.message, *settings.details)
         case _:
@@ -98,7 +100,7 @@ def commands(worktree: Path) -> Commands | Invalid:
         case Settings():
             read = config.commands(settings.table)
         case Missing():
-            read = config.commands({})
+            return Invalid(f"No {settings.where}.", _ADD_SETTINGS)
         case repo_settings.Invalid():
             return Invalid(settings.message, *settings.details)
         case _:
