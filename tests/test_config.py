@@ -9,11 +9,9 @@ from stack_worktrees.config import (
     Invalid,
     Machine,
     Project,
-    Version,
     commands,
     machine,
     project,
-    upgraded,
 )
 
 ROOT = Path(__file__).parent.parent
@@ -83,16 +81,6 @@ def test_a_setting_left_out_is_named():
         "on-refresh-main-or-stack-worktree-command, on-remove-stack-worktree-command must be set:"
         + " every setting is required."
     )
-
-
-def test_version_5_is_read_by_the_names_its_commands_have_now():
-    old_commands = {
-        "on-create-command": ["task", "setup"],
-        "on-refresh-command": ["task", "refresh"],
-        "on-remove-command": ["task", "down:delete"],
-    }
-    assert upgraded(Version.V5, PROJECT | {"commands": old_commands}) == PROJECT
-    assert upgraded(Version.V6, PROJECT) == PROJECT
 
 
 def test_the_base_branch_must_name_a_branch():

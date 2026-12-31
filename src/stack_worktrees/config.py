@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
-from typing import assert_never, final
+from typing import final
 
 import msgspec
 
@@ -33,11 +33,6 @@ _COMMANDS_KEYS = (
     "on-remove-stack-worktree-command",
 )
 _TABLES = {_WORKTREE: _WORKTREE_KEYS, _COMMANDS: _COMMANDS_KEYS}
-_V5_COMMANDS = {
-    "on-create-command": "on-create-stack-worktree-command",
-    "on-refresh-command": "on-refresh-main-or-stack-worktree-command",
-    "on-remove-command": "on-remove-stack-worktree-command",
-}
 
 
 @final
@@ -54,7 +49,6 @@ class Invalid:
 class Version(IntEnum):
     """The versions of stack-worktrees.toml's format stack-worktrees reads."""
 
-    V5 = 5
     V6 = 6
 
 
@@ -89,22 +83,6 @@ class Commands:
 @dataclass(frozen=True)
 class Machine:
     domain: str  # dev names go under it, such as dev.example.com
-
-
-def upgraded(version: Version, table: Mapping[str, object]) -> Mapping[str, object]:
-    """The settings of a file in the given version, by the names they have in version 6."""
-    match version:
-        case Version.V5:
-            commands_table = table.get(_COMMANDS)
-            if not isinstance(commands_table, dict):
-                return table
-            own = msgspec.convert(commands_table, type=dict[str, object])
-            renamed = {_V5_COMMANDS.get(key, key): value for key, value in own.items()}
-            return {**table, _COMMANDS: renamed}
-        case Version.V6:
-            return table
-        case _:
-            assert_never(version)
 
 
 def project(table: Mapping[str, object]) -> Project | Invalid:
