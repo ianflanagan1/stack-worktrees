@@ -14,15 +14,16 @@ from stack_worktrees.commands import rm
 BIN = Path(sys.prefix) / "bin" / "stack-worktrees"
 
 SETTINGS = """\
-version = 5
+version = 6
 hostname-label = "myapp"
 max-stack-worktrees = 2
 base-branch = "main"
 
 [commands]
-on-create-command = ["sh", "-c", "echo started $STACK_WORKTREE_NAME $STACK_WORKTREE_HOST > up.txt"]
-on-refresh-command = ["sh", "-c", "echo refreshed > up.txt"]
-on-remove-command = ["sh", "-c", "echo stopped"]
+on-create-stack-worktree-command = ["sh", "-c", \
+"echo started $STACK_WORKTREE_NAME $STACK_WORKTREE_HOST > up.txt"]
+on-refresh-main-or-stack-worktree-command = ["sh", "-c", "echo refreshed > up.txt"]
+on-remove-stack-worktree-command = ["sh", "-c", "echo stopped"]
 
 [worktree]
 env-file = "app/.env"
@@ -33,15 +34,15 @@ APP_URL = "https://{host}"
 """
 
 NO_HOSTNAMES = """\
-version = 5
+version = 6
 hostname-label = ""
 max-stack-worktrees = 9
 base-branch = "main"
 
 [commands]
-on-create-command = ["sh", "-c", "echo set up > up.txt"]
-on-refresh-command = []
-on-remove-command = []
+on-create-stack-worktree-command = ["sh", "-c", "echo set up > up.txt"]
+on-refresh-main-or-stack-worktree-command = []
+on-remove-stack-worktree-command = []
 
 [worktree]
 env-file = ""
@@ -150,11 +151,18 @@ def test_a_project_without_settings_is_told_to_add_them(main: Path):
 
 
 def test_a_branch_without_an_up_command_gets_no_worktree(main: Path):
-    kept = [line for line in SETTINGS.splitlines() if not line.startswith("on-create-command =")]
-    set_settings(main, "\n".join(kept).replace("[commands]", "[commands]\non-create-command = []"))
+    kept = [
+        line
+        for line in SETTINGS.splitlines()
+        if not line.startswith("on-create-stack-worktree-command =")
+    ]
+    set_settings(
+        main,
+        "\n".join(kept).replace("[commands]", "[commands]\non-create-stack-worktree-command = []"),
+    )
     result = launch("new", "feature", cwd=main)
     assert result.returncode == 1
-    assert "They set no on-create-command" in result.stderr
+    assert "They set no on-create-stack-worktree-command" in result.stderr
     assert not (main.parent / "my-app-stack-worktree-1").exists()
 
 
@@ -222,10 +230,11 @@ def test_a_branch_whose_settings_are_in_an_older_format_gets_no_worktree(main: P
 
 def test_a_projects_task_can_copy_from_the_main_worktree(main: Path):
     copying = (
-        'on-create-command = ["sh", "-c", "mkdir app && cp $STACK_MAIN_WORKTREE/app/.env app/.env"]'
+        'on-create-stack-worktree-command = ["sh", "-c",'
+        + ' "mkdir app && cp $STACK_MAIN_WORKTREE/app/.env app/.env"]'
     )
     lines = [
-        copying if line.startswith("on-create-command =") else line
+        copying if line.startswith("on-create-stack-worktree-command =") else line
         for line in SETTINGS.splitlines()
     ]
     _ = (main / ".config" / "stack-worktrees.toml").write_text("\n".join(lines))
@@ -239,7 +248,10 @@ def test_a_projects_task_can_copy_from_the_main_worktree(main: Path):
 def test_new_says_when_there_is_no_program_to_run_the_command(main: Path):
     settings = main / ".config" / "stack-worktrees.toml"
     _ = settings.write_text(
-        SETTINGS.replace('on-create-command = ["sh"', 'on-create-command = ["no-such-program"')
+        SETTINGS.replace(
+            'on-create-stack-worktree-command = ["sh"',
+            'on-create-stack-worktree-command = ["no-such-program"',
+        )
     )
     _ = git(main, "commit", "--quiet", "--all", "--message", "Mistype up")
     result = launch("new", "feature", cwd=main)
@@ -701,14 +713,22 @@ def test_refresh_runs_the_projects_command_in_the_worktree_it_is_run_in(main: Pa
 
 def test_refresh_needs_the_project_to_set_a_command(main: Path):
     settings = main / ".config" / "stack-worktrees.toml"
-    kept = [line for line in SETTINGS.splitlines() if not line.startswith("on-refresh-command")]
+    kept = [
+        line
+        for line in SETTINGS.splitlines()
+        if not line.startswith("on-refresh-main-or-stack-worktree-command")
+    ]
     _ = settings.write_text(
-        "\n".join([*kept, ""]).replace("[commands]", "[commands]\non-refresh-command = []")
+        "\n".join([*kept, ""]).replace(
+            "[commands]", "[commands]\non-refresh-main-or-stack-worktree-command = []"
+        )
     )
     _ = git(main, "commit", "--quiet", "--all", "--message", "Drop refresh")
     result = launch("refresh", cwd=main)
     assert result.returncode == 1
-    assert result.stderr.startswith("⚠️ The project sets no on-refresh-command.\n")
+    assert result.stderr.startswith(
+        "⚠️ The project sets no on-refresh-main-or-stack-worktree-command.\n"
+    )
 
 
 def type_stack_worktree_1(_prompt: str) -> str:

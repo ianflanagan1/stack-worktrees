@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import IntEnum
 from pathlib import Path
-from typing import final
+from typing import assert_never, final
 
 import msgspec
 
@@ -27,8 +27,17 @@ _WORKTREE = "worktree"
 _COMMANDS = "commands"
 _PROJECT_KEYS = ("hostname-label", "max-stack-worktrees", "base-branch", _WORKTREE, _COMMANDS)
 _WORKTREE_KEYS = ("env-file", "env")
-_COMMANDS_KEYS = ("on-create-command", "on-refresh-command", "on-remove-command")
+_COMMANDS_KEYS = (
+    "on-create-stack-worktree-command",
+    "on-refresh-main-or-stack-worktree-command",
+    "on-remove-stack-worktree-command",
+)
 _TABLES = {_WORKTREE: _WORKTREE_KEYS, _COMMANDS: _COMMANDS_KEYS}
+_V5_COMMANDS = {
+    "on-create-command": "on-create-stack-worktree-command",
+    "on-refresh-command": "on-refresh-main-or-stack-worktree-command",
+    "on-remove-command": "on-remove-stack-worktree-command",
+}
 
 
 @final
@@ -46,6 +55,7 @@ class Version(IntEnum):
     """The versions of stack-worktrees.toml's format stack-worktrees reads."""
 
     V5 = 5
+    V6 = 6
 
 
 @final
@@ -81,8 +91,24 @@ class Machine:
     domain: str  # dev names go under it, such as dev.example.com
 
 
+def upgraded(version: Version, table: Mapping[str, object]) -> Mapping[str, object]:
+    """The settings of a file in the given version, by the names they have in version 6."""
+    match version:
+        case Version.V5:
+            commands_table = table.get(_COMMANDS)
+            if not isinstance(commands_table, dict):
+                return table
+            own = msgspec.convert(commands_table, type=dict[str, object])
+            renamed = {_V5_COMMANDS.get(key, key): value for key, value in own.items()}
+            return {**table, _COMMANDS: renamed}
+        case Version.V6:
+            return table
+        case _:
+            assert_never(version)
+
+
 def project(table: Mapping[str, object]) -> Project | Invalid:
-    """A project from the settings in version 5 of its file, those of [worktree] and
+    """A project from the settings in version 6 of its file, those of [worktree] and
     [commands] aside."""
     if wrong := _wrong_keys(table, _PROJECT_KEYS):
         return wrong
@@ -107,7 +133,7 @@ def project(table: Mapping[str, object]) -> Project | Invalid:
 
 
 def commands(settings: Mapping[str, object]) -> Commands | Invalid:
-    """A worktree's commands from the settings in version 5 of its file, those outside [worktree]
+    """A worktree's commands from the settings in version 6 of its file, those outside [worktree]
     and [commands] aside."""
     table = _table(settings, _WORKTREE)
     if isinstance(table, Invalid):
@@ -136,13 +162,20 @@ def commands(settings: Mapping[str, object]) -> Commands | Invalid:
                 "Use {worktree}, {host} or {dir}.",
             )
 
-    on_create = _command("on-create-command", commands_table["on-create-command"])
+    on_create = _command(
+        "on-create-stack-worktree-command", commands_table["on-create-stack-worktree-command"]
+    )
     if isinstance(on_create, Invalid):
         return on_create
-    on_refresh = _command("on-refresh-command", commands_table["on-refresh-command"])
+    on_refresh = _command(
+        "on-refresh-main-or-stack-worktree-command",
+        commands_table["on-refresh-main-or-stack-worktree-command"],
+    )
     if isinstance(on_refresh, Invalid):
         return on_refresh
-    on_remove = _command("on-remove-command", commands_table["on-remove-command"])
+    on_remove = _command(
+        "on-remove-stack-worktree-command", commands_table["on-remove-stack-worktree-command"]
+    )
     if isinstance(on_remove, Invalid):
         return on_remove
 

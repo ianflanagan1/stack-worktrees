@@ -11,10 +11,10 @@ from stack_worktrees import context
 from stack_worktrees.context import Context
 
 _DESCRIPTION = """\
-Runs the project's on-refresh-command in this main or stack worktree, which brings its running stack
-up to date with its code: whatever the project needs after new commits, such as installing
-dependencies, rebuilding images and running migrations. Run it after commits land on the worktree's
-branch, before testing them in the app. It keeps the stack's data.
+Runs the project's on-refresh-main-or-stack-worktree-command in this main or stack worktree, which
+brings its running stack up to date with its code: whatever the project needs after new commits,
+such as installing dependencies, rebuilding images and running migrations. Run it after commits
+land on the worktree's branch, before testing them in the app. It keeps the stack's data.
 """
 
 
@@ -42,8 +42,9 @@ def refresh(ctx: Context) -> Done:
     command = context.commands_here(ctx.here).on_refresh
     if not command:
         raise Precondition(
-            "The project sets no on-refresh-command.",
-            "Set on-refresh-command under [commands] in .config/stack-worktrees.toml.",
+            "The project sets no on-refresh-main-or-stack-worktree-command.",
+            "Set on-refresh-main-or-stack-worktree-command under [commands] in"
+            + " .config/stack-worktrees.toml.",
         )
     context.run_in(ctx, name, ctx.here, command)
     url = ctx.url(name)

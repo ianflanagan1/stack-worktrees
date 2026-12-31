@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v5.json",
-  "title": ".config/stack-worktrees.toml, version 5",
+  "$id": "https://raw.githubusercontent.com/ianflanagan1/stack-worktrees/main/schema/stack-worktrees.v6.json",
+  "title": ".config/stack-worktrees.toml, version 6",
   "description": "A project's stack worktrees, for stack-worktrees. The main worktree and each stack worktree go by their own copy's [worktree] and [commands] tables. The other settings are read only from the copy committed on the default branch, so an edit to them takes effect once it's committed there. See stack-worktrees's README.",
   "type": "object",
   "additionalProperties": false,
@@ -16,7 +16,7 @@
   "properties": {
     "version": {
       "description": "The version of this file's format.",
-      "const": 5
+      "const": 6
     },
     "hostname-label": {
       "description": "The DNS label under the domain: <worktree>.<hostname-label>.<domain>. \"\" for a project with no hostnames.",
@@ -75,23 +75,23 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "on-create-command": {
+        "on-create-stack-worktree-command": {
           "$ref": "#/$defs/command",
           "description": "Run in a new stack worktree, to set it up and start its stack. stack-worktrees new needs it."
         },
-        "on-refresh-command": {
+        "on-refresh-main-or-stack-worktree-command": {
           "$ref": "#/$defs/command",
           "description": "Run by stack-worktrees refresh, to bring the running stack of a main or stack worktree up to date with its code, keeping its data."
         },
-        "on-remove-command": {
+        "on-remove-stack-worktree-command": {
           "$ref": "#/$defs/command",
           "description": "Run before removing a stack worktree, to stop its stack and delete its data."
         }
       },
       "required": [
-        "on-create-command",
-        "on-refresh-command",
-        "on-remove-command"
+        "on-create-stack-worktree-command",
+        "on-refresh-main-or-stack-worktree-command",
+        "on-remove-stack-worktree-command"
       ]
     }
   },

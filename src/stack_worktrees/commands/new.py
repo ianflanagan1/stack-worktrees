@@ -23,8 +23,9 @@ when it's only behind the remote's. Any other name makes a new branch, from the 
 branch, or the repository's default branch when it sets none: from the local copy, or the remote's
 when the local one is behind it. The base branch itself is never moved.
 
-Then it runs the on-create-command there, which sets the stack worktree up and starts its stack.
-That's the one in the branch's own .config/stack-worktrees.toml, which must set one.
+Then it runs the on-create-stack-worktree-command there, which sets the stack worktree up and
+starts its stack. That's the one in the branch's own .config/stack-worktrees.toml,
+which must set one.
 
 Keep a stack worktree on its branch. For another branch, make another stack worktree.
 """
@@ -94,8 +95,8 @@ def _with_up(commands: Commands | Invalid) -> Commands | Invalid:
     if isinstance(commands, Invalid) or commands.on_create:
         return commands
     return Invalid(
-        "They set no on-create-command, which sets a new stack worktree up.",
-        "Set on-create-command under [commands] in .config/stack-worktrees.toml.",
+        "They set no on-create-stack-worktree-command, which sets a new stack worktree up.",
+        "Set on-create-stack-worktree-command under [commands] in .config/stack-worktrees.toml.",
     )
 
 

@@ -9,21 +9,23 @@ from stack_worktrees.config import (
     Invalid,
     Machine,
     Project,
+    Version,
     commands,
     machine,
     project,
+    upgraded,
 )
 
 ROOT = Path(__file__).parent.parent
-SCHEMA = ROOT / "schema" / "stack-worktrees.v5.json"
+SCHEMA = ROOT / "schema" / "stack-worktrees.v6.json"
 WORKTREE = {
     "env-file": "app/.env",
     "env": {"APP_URL": "https://{host}", "COMPOSE_PROJECT_NAME": "{dir}"},
 }
 COMMANDS = {
-    "on-create-command": ["task", "setup"],
-    "on-refresh-command": ["task", "refresh"],
-    "on-remove-command": ["task", "down:delete"],
+    "on-create-stack-worktree-command": ["task", "setup"],
+    "on-refresh-main-or-stack-worktree-command": ["task", "refresh"],
+    "on-remove-stack-worktree-command": ["task", "down:delete"],
 }
 PROJECT: dict[str, object] = {
     "hostname-label": "myapp",
@@ -52,9 +54,9 @@ def test_a_worktrees_variables_and_commands_are_read_from_their_tables():
 
 def test_a_project_without_hostnames_variables_or_commands_says_so():
     no_commands: dict[str, list[str]] = {
-        "on-create-command": [],
-        "on-refresh-command": [],
-        "on-remove-command": [],
+        "on-create-stack-worktree-command": [],
+        "on-refresh-main-or-stack-worktree-command": [],
+        "on-remove-stack-worktree-command": [],
     }
     no_env: dict[str, str] = {}
     no_worktree: dict[str, object] = {"env-file": "", "env": no_env}
@@ -76,10 +78,21 @@ def test_a_setting_left_out_is_named():
     assert commands(PROJECT | {"worktree": empty}) == Invalid(
         "env-file, env must be set: every setting is required."
     )
-    only_up: dict[str, list[str]] = {"on-create-command": []}
+    only_up: dict[str, list[str]] = {"on-create-stack-worktree-command": []}
     assert commands(PROJECT | {"commands": only_up}) == Invalid(
-        "on-refresh-command, on-remove-command must be set: every setting is required."
+        "on-refresh-main-or-stack-worktree-command, on-remove-stack-worktree-command must be set:"
+        + " every setting is required."
     )
+
+
+def test_version_5_is_read_by_the_names_its_commands_have_now():
+    old_commands = {
+        "on-create-command": ["task", "setup"],
+        "on-refresh-command": ["task", "refresh"],
+        "on-remove-command": ["task", "down:delete"],
+    }
+    assert upgraded(Version.V5, PROJECT | {"commands": old_commands}) == PROJECT
+    assert upgraded(Version.V6, PROJECT) == PROJECT
 
 
 def test_the_base_branch_must_name_a_branch():
@@ -122,7 +135,7 @@ def test_an_env_value_may_only_use_known_placeholders():
 
 def test_commands_must_be_lists_of_strings():
     for up in ("task setup", [1]):
-        read = commands(PROJECT | {"commands": COMMANDS | {"on-create-command": up}})
+        read = commands(PROJECT | {"commands": COMMANDS | {"on-create-stack-worktree-command": up}})
         assert isinstance(read, Invalid), up
 
 
@@ -166,12 +179,12 @@ def test_a_setting_that_does_not_exist_is_named():
 
 
 def test_a_worktrees_setting_outside_its_table_is_said_to_belong_there():
-    assert project(PROJECT | {"on-create-command": ["task", "setup"]}) == Invalid(
-        "on-create-command belongs in the [commands] table."
+    assert project(PROJECT | {"on-create-stack-worktree-command": ["task", "setup"]}) == Invalid(
+        "on-create-stack-worktree-command belongs in the [commands] table."
     )
     assert commands(
-        PROJECT | {"worktree": WORKTREE | {"on-create-command": ["task", "setup"]}}
-    ) == Invalid("on-create-command belongs in the [commands] table.")
+        PROJECT | {"worktree": WORKTREE | {"on-create-stack-worktree-command": ["task", "setup"]}}
+    ) == Invalid("on-create-stack-worktree-command belongs in the [commands] table.")
     assert project(PROJECT | {"env-file": ".env"}) == Invalid(
         "env-file belongs in the [worktree] table."
     )
